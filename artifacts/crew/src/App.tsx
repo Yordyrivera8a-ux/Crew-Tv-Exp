@@ -1,35 +1,62 @@
 import { useState, useEffect } from "react";
 import { Switch, Route, Router as WouterRouter, Link, useLocation } from "wouter";
-import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
 import { useSession } from "@/hooks/use-session";
 import {
+  useGetFeaturedProducts,
+  useListProducts,
+  useGetCategories,
   useGetCart,
   useAddToCart,
   useUpdateCartItem,
   useRemoveCartItem,
   useCreateOrder,
   useCreatePaymentPreference,
+  useGetStoreStats,
   getGetCartQueryKey,
+  getGetFeaturedProductsQueryKey,
+  getListProductsQueryKey,
 } from "@workspace/api-client-react";
-import {
-  useShopifyCollections,
-  useShopifyProducts,
-  useShopifyProduct,
-  getProductPrice,
-  getProductComparePrice,
-  isProductAvailable,
-  getProductSizes,
-  getProductColors,
-  getProductCategory,
-  type ShopifyProduct,
-} from "@/hooks/use-shopify";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 30000 } },
+  defaultOptions: { queries: { retry: 1, staleTime: 60000 } },
 });
+
+interface Product {
+  id: number;
+  name: string;
+  description: string | null;
+  price: number;
+  originalPrice: number | null;
+  category: string;
+  imageUrl: string | null;
+  images: string[];
+  sizes: string[];
+  colors: string[];
+  inStock: boolean;
+  featured: boolean;
+  tags: string[];
+  handle?: string | null;
+  createdAt: string;
+}
+
+function useProductByHandle(handle: string) {
+  return useQuery<Product>({
+    queryKey: ["product-handle", handle],
+    queryFn: async () => {
+      const res = await fetch(`${BASE}/api/products/handle/${handle}`);
+      if (!res.ok) throw new Error("Not found");
+      return res.json();
+    },
+    enabled: !!handle,
+    staleTime: 60000,
+  });
+}
 
 /* ─── BOOT SCREEN ─────────────────────────────────────────── */
 function BootScreen({ onDone }: { onDone: () => void }) {
@@ -62,39 +89,32 @@ function BootScreen({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="boot-overlay">
-      <div className="static-fade w-full h-full absolute inset-0 opacity-20 bg-gradient-to-b from-transparent via-green-900/10 to-transparent" />
+      <div className="static-fade w-full h-full absolute inset-0 opacity-20" />
       <div className="relative z-10 font-mono text-sm md:text-base w-full max-w-xl px-8">
         {lines.map((line, i) => (
           <div key={i} className="mb-1" style={{ color: "hsl(120, 100%, 50%)" }}>
             &gt; {line}
           </div>
         ))}
-        {lines.length < bootLines.length && (
-          <span className="animate-pulse">_</span>
-        )}
+        {lines.length < bootLines.length && <span className="animate-pulse">_</span>}
       </div>
     </div>
   );
 }
 
 /* ─── PRODUCT CARD ─────────────────────────────────────────── */
-function ProductCard({ product, size = "md" }: { product: ShopifyProduct; size?: "sm" | "md" }) {
-  const price = getProductPrice(product);
-  const comparePrice = getProductComparePrice(product);
-  const available = isProductAvailable(product);
-  const category = getProductCategory(product);
-  const img = product.images[0]?.url;
-
+function ProductCard({ p, size = "md" }: { p: Product; size?: "sm" | "md" }) {
+  const href = p.handle ? `/product/${p.handle}` : `/product-id/${p.id}`;
   return (
     <Link
-      href={`/product/${product.handle}`}
+      href={href}
       className="product-card block border border-border hover:border-primary transition-all duration-300 group glitch-hover"
     >
-      <div className={`${size === "sm" ? "aspect-[3/4]" : "aspect-[3/4]"} bg-card border-b border-border relative overflow-hidden flex items-center justify-center`}>
-        {img ? (
+      <div className="aspect-[3/4] bg-card border-b border-border relative overflow-hidden flex items-center justify-center">
+        {p.imageUrl ? (
           <img
-            src={img}
-            alt={product.title}
+            src={p.imageUrl}
+            alt={p.name}
             className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
           />
         ) : (
@@ -102,10 +122,10 @@ function ProductCard({ product, size = "md" }: { product: ShopifyProduct; size?:
             <span className="static-fade">[ NO SIGNAL ]</span>
           </div>
         )}
-        <div className="absolute top-2 right-2 text-xs border border-primary px-2 py-1 bg-black">
-          {category.toUpperCase()}
+        <div className="absolute top-2 right-2 text-xs border border-primary px-2 py-1 bg-black/80 uppercase">
+          {p.category}
         </div>
-        {!available && (
+        {!p.inStock && (
           <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
             <span className="text-xs tracking-widest text-destructive border border-destructive px-3 py-1">
               SOLD OUT
@@ -113,23 +133,23 @@ function ProductCard({ product, size = "md" }: { product: ShopifyProduct; size?:
           </div>
         )}
       </div>
-      <div className={`${size === "sm" ? "p-3" : "p-4"} flex justify-between items-start`}>
-        <div className="flex-1 min-w-0 mr-2">
-          <div className="font-bold text-xs uppercase tracking-wide truncate">{product.title}</div>
-          {size === "md" && product.tags.length > 0 && (
-            <div className="text-xs text-muted-foreground mt-1">
-              {product.tags.slice(0, 2).join(" / ").toUpperCase()}
+      <div className={`${size === "sm" ? "p-3" : "p-4"} flex justify-between items-start gap-2`}>
+        <div className="flex-1 min-w-0">
+          <div className="font-bold text-xs uppercase tracking-wide truncate">{p.name}</div>
+          {size === "md" && p.tags && p.tags.length > 0 && (
+            <div className="text-xs text-muted-foreground mt-1 truncate">
+              {p.tags.slice(0, 2).join(" / ").toUpperCase()}
             </div>
           )}
         </div>
         <div className="text-right flex-shrink-0">
-          {comparePrice && (
+          {p.originalPrice && (
             <div className="text-xs text-muted-foreground line-through">
-              ${comparePrice.toLocaleString()}
+              ${Number(p.originalPrice).toLocaleString()}
             </div>
           )}
           <div className="font-bold text-primary text-xs">
-            ${price.toLocaleString()}
+            ${Number(p.price).toLocaleString()}
           </div>
         </div>
       </div>
@@ -139,10 +159,10 @@ function ProductCard({ product, size = "md" }: { product: ShopifyProduct; size?:
 
 /* ─── HOME ─────────────────────────────────────────────────── */
 function Home() {
-  const { data: featured, isLoading } = useShopifyProducts(undefined, undefined);
-  const { data: collections } = useShopifyCollections();
-
-  const featuredProducts = featured?.slice(0, 6) ?? [];
+  const { data: featured, isLoading } = useGetFeaturedProducts({
+    query: { queryKey: getGetFeaturedProductsQueryKey() },
+  });
+  const { data: stats } = useGetStoreStats();
 
   return (
     <div className="flex flex-col gap-16">
@@ -150,10 +170,7 @@ function Home() {
       <section className="min-h-[70vh] flex flex-col items-center justify-center text-center gap-6 relative">
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-green-900/5 to-transparent pointer-events-none" />
         <p className="text-xs tracking-[0.5em] text-muted-foreground">NOW BROADCASTING</p>
-        <h1
-          className="glitch-text text-5xl md:text-8xl font-bold tracking-tighter"
-          data-text="CREW"
-        >
+        <h1 className="glitch-text text-5xl md:text-8xl font-bold tracking-tighter" data-text="CREW">
           CREW
         </h1>
         <p className="text-sm tracking-[0.3em] text-muted-foreground max-w-sm">
@@ -167,12 +184,13 @@ function Home() {
             [ ENTER CATALOG ]
           </Link>
         </div>
-
-        {collections && (
+        {stats && (
           <div className="flex gap-8 mt-8 text-xs text-muted-foreground tracking-widest flex-wrap justify-center">
-            <span>{featured?.length ?? 0} PIECES</span>
+            <span>{stats.totalProducts} PIECES</span>
             <span>//</span>
-            <span>{collections.length} COLLECTIONS</span>
+            <span>{stats.categories} COLLECTIONS</span>
+            <span>//</span>
+            <span>{stats.featuredCount} FEATURED</span>
           </div>
         )}
       </section>
@@ -180,12 +198,9 @@ function Home() {
       {/* LATEST DROPS */}
       <section>
         <div className="flex items-center gap-4 mb-8">
-          <h2 className="text-xs tracking-[0.5em] text-muted-foreground uppercase">
-            LATEST DROPS
-          </h2>
+          <h2 className="text-xs tracking-[0.5em] text-muted-foreground uppercase">LATEST DROPS</h2>
           <div className="flex-1 h-px bg-border" />
         </div>
-
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[1, 2, 3].map((i) => (
@@ -194,12 +209,11 @@ function Home() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {featuredProducts.map((p) => (
-              <ProductCard key={p.id} product={p} size="md" />
+            {(featured as unknown as Product[] | undefined)?.slice(0, 6).map((p) => (
+              <ProductCard key={p.id} p={p} size="md" />
             ))}
           </div>
         )}
-
         <div className="mt-8 text-center">
           <Link
             href="/shop"
@@ -210,44 +224,11 @@ function Home() {
         </div>
       </section>
 
-      {/* COLLECTIONS */}
-      {collections && collections.length > 0 && (
-        <section>
-          <div className="flex items-center gap-4 mb-8">
-            <h2 className="text-xs tracking-[0.5em] text-muted-foreground uppercase">
-              COLLECTIONS
-            </h2>
-            <div className="flex-1 h-px bg-border" />
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {collections.map((col) => (
-              <Link
-                key={col.id}
-                href={`/shop?collection=${col.handle}`}
-                className="block border border-border hover:border-primary transition-all group p-4 text-center"
-              >
-                {col.image && (
-                  <div className="aspect-square mb-3 overflow-hidden">
-                    <img
-                      src={col.image.url}
-                      alt={col.image.altText ?? col.title}
-                      className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
-                    />
-                  </div>
-                )}
-                <div className="text-xs font-bold uppercase tracking-widest">{col.title}</div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* MANIFESTO */}
       <section className="border border-border p-8 md:p-16 text-center">
         <p className="text-xs tracking-[0.4em] text-muted-foreground mb-4">SIGNAL // MESSAGE</p>
         <blockquote className="text-lg md:text-2xl leading-relaxed text-muted-foreground max-w-2xl mx-auto">
-          We transmit from the underground. No algorithms, no trends, no noise.
-          Just Crew.
+          We transmit from the underground. No algorithms, no trends, no noise. Just Crew.
         </blockquote>
       </section>
     </div>
@@ -256,51 +237,42 @@ function Home() {
 
 /* ─── SHOP ─────────────────────────────────────────────────── */
 function Shop() {
-  const [location] = useLocation();
-  const params = new URLSearchParams(location.includes("?") ? location.split("?")[1] : "");
-  const initialCollection = params.get("collection") ?? "";
-
-  const [selectedCollection, setSelectedCollection] = useState<string>(initialCollection);
-  const { data: collections } = useShopifyCollections();
-  const { data: products, isLoading } = useShopifyProducts(
-    selectedCollection || undefined,
+  const [selectedCategory, setSelectedCategory] = useState<string>("");
+  const { data: categories } = useGetCategories();
+  const { data: products, isLoading } = useListProducts(
+    selectedCategory ? { category: selectedCategory } : undefined,
+    { query: { queryKey: getListProductsQueryKey(selectedCategory ? { category: selectedCategory } : undefined) } },
   );
 
   return (
     <div>
       <div className="flex items-center gap-4 mb-8">
-        <h1 className="glitch-text text-3xl font-bold" data-text="CATALOG">
-          CATALOG
-        </h1>
+        <h1 className="glitch-text text-3xl font-bold" data-text="CATALOG">CATALOG</h1>
         <div className="flex-1 h-px bg-border" />
         <span className="text-xs text-muted-foreground tracking-widest">
-          {products?.length ?? 0} PIECES
+          {(products as unknown as Product[] | undefined)?.length ?? 0} PIECES
         </span>
       </div>
 
-      {/* COLLECTION FILTER */}
+      {/* CATEGORY FILTER */}
       <div className="flex gap-2 flex-wrap mb-8">
         <button
-          onClick={() => setSelectedCollection("")}
+          onClick={() => setSelectedCategory("")}
           className={`text-xs px-4 py-2 border tracking-widest uppercase transition-colors ${
-            !selectedCollection
-              ? "border-primary bg-primary text-black"
-              : "border-border hover:border-primary"
+            !selectedCategory ? "border-primary bg-primary text-black" : "border-border hover:border-primary"
           }`}
         >
           ALL
         </button>
-        {collections?.map((col) => (
+        {(categories as unknown as string[] | undefined)?.map((cat) => (
           <button
-            key={col.id}
-            onClick={() => setSelectedCollection(col.handle === selectedCollection ? "" : col.handle)}
+            key={cat}
+            onClick={() => setSelectedCategory(cat === selectedCategory ? "" : cat)}
             className={`text-xs px-4 py-2 border tracking-widest uppercase transition-colors ${
-              selectedCollection === col.handle
-                ? "border-primary bg-primary text-black"
-                : "border-border hover:border-primary"
+              selectedCategory === cat ? "border-primary bg-primary text-black" : "border-border hover:border-primary"
             }`}
           >
-            {col.title.toUpperCase()}
+            {cat.toUpperCase()}
           </button>
         ))}
       </div>
@@ -311,15 +283,11 @@ function Shop() {
             <div key={i} className="border border-border aspect-[3/4] animate-pulse bg-card" />
           ))}
         </div>
-      ) : products && products.length > 0 ? (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {products.map((p) => (
-            <ProductCard key={p.id} product={p} size="sm" />
-          ))}
-        </div>
       ) : (
-        <div className="border border-border p-16 text-center">
-          <div className="text-muted-foreground text-xs tracking-widest">NO SIGNAL DETECTED</div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {(products as unknown as Product[] | undefined)?.map((p) => (
+            <ProductCard key={p.id} p={p} size="sm" />
+          ))}
         </div>
       )}
     </div>
@@ -328,21 +296,15 @@ function Shop() {
 
 /* ─── PRODUCT DETAIL ───────────────────────────────────────── */
 function ProductDetail({ params }: { params: { handle: string } }) {
-  const { data: product, isLoading } = useShopifyProduct(params.handle);
+  const { data: product, isLoading } = useProductByHandle(params.handle);
   const sessionId = useSession();
   const addToCart = useAddToCart();
   const qc = useQueryClient();
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [selectedColor, setSelectedColor] = useState<string>("");
-  const [selectedVariantId, setSelectedVariantId] = useState<string>("");
   const [added, setAdded] = useState(false);
   const [, setLocation] = useLocation();
-
-  useEffect(() => {
-    if (product?.variants[0]) {
-      setSelectedVariantId(product.variants[0].id);
-    }
-  }, [product]);
+  const [mainImg, setMainImg] = useState(0);
 
   if (isLoading) {
     return (
@@ -359,32 +321,11 @@ function ProductDetail({ params }: { params: { handle: string } }) {
     );
   }
 
-  const price = getProductPrice(product);
-  const comparePrice = getProductComparePrice(product);
-  const available = isProductAvailable(product);
-  const sizes = getProductSizes(product);
-  const colors = getProductColors(product);
-  const category = getProductCategory(product);
-
-  const handleSizeSelect = (size: string) => {
-    setSelectedSize(size);
-    const variant = product.variants.find((v) =>
-      v.selectedOptions.some(
-        (o) => (o.name.toLowerCase() === "size" || o.name.toLowerCase() === "talle") && o.value === size,
-      ),
-    );
-    if (variant) setSelectedVariantId(variant.id);
-  };
-
-  const handleColorSelect = (color: string) => {
-    setSelectedColor(color);
-    const variant = product.variants.find((v) =>
-      v.selectedOptions.some(
-        (o) => o.name.toLowerCase() === "color" && o.value === color,
-      ),
-    );
-    if (variant) setSelectedVariantId(variant.id);
-  };
+  const allImages = product.images && product.images.length > 0
+    ? product.images
+    : product.imageUrl
+    ? [product.imageUrl]
+    : [];
 
   const handleAdd = () => {
     if (!sessionId) return;
@@ -392,17 +333,15 @@ function ProductDetail({ params }: { params: { handle: string } }) {
       {
         data: {
           sessionId,
-          productId: 0,
+          productId: product.id,
           quantity: 1,
           size: selectedSize || undefined,
           color: selectedColor || undefined,
-          price,
-          shopifyProductId: product.id,
-          shopifyVariantId: selectedVariantId || undefined,
-          shopifyHandle: product.handle,
-          productName: product.title,
-          productImage: product.images[0]?.url,
-        },
+          price: Number(product.price),
+          shopifyHandle: product.handle ?? undefined,
+          productName: product.name,
+          productImage: product.imageUrl ?? undefined,
+        } as Parameters<typeof addToCart.mutate>[0]["data"],
       },
       {
         onSuccess: () => {
@@ -417,13 +356,13 @@ function ProductDetail({ params }: { params: { handle: string } }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
       {/* IMAGES */}
-      <div className="flex flex-col gap-4">
-        <div className="border border-border relative overflow-hidden product-card">
-          <div className="aspect-[3/4] flex items-center justify-center bg-card">
-            {product.images[0] ? (
+      <div className="flex flex-col gap-3">
+        <div className="border border-border product-card overflow-hidden">
+          <div className="aspect-[3/4] bg-card flex items-center justify-center">
+            {allImages[mainImg] ? (
               <img
-                src={product.images[0].url}
-                alt={product.images[0].altText ?? product.title}
+                src={allImages[mainImg]}
+                alt={product.name}
                 className="w-full h-full object-cover"
               />
             ) : (
@@ -431,12 +370,18 @@ function ProductDetail({ params }: { params: { handle: string } }) {
             )}
           </div>
         </div>
-        {product.images.length > 1 && (
-          <div className="grid grid-cols-4 gap-2">
-            {product.images.slice(1, 5).map((img, i) => (
-              <div key={i} className="aspect-square border border-border overflow-hidden">
-                <img src={img.url} alt={img.altText ?? product.title} className="w-full h-full object-cover" />
-              </div>
+        {allImages.length > 1 && (
+          <div className="grid grid-cols-5 gap-2">
+            {allImages.slice(0, 5).map((img, i) => (
+              <button
+                key={i}
+                onClick={() => setMainImg(i)}
+                className={`aspect-square border overflow-hidden transition-colors ${
+                  mainImg === i ? "border-primary" : "border-border hover:border-primary"
+                }`}
+              >
+                <img src={img} alt="" className="w-full h-full object-cover" />
+              </button>
             ))}
           </div>
         )}
@@ -446,42 +391,35 @@ function ProductDetail({ params }: { params: { handle: string } }) {
       <div className="flex flex-col gap-6">
         <div>
           <p className="text-xs tracking-[0.4em] text-muted-foreground mb-2">
-            {category.toUpperCase()} // CREW
+            {product.category.toUpperCase()} // CREW
           </p>
-          <h1
-            className="glitch-text text-3xl md:text-4xl font-bold uppercase"
-            data-text={product.title}
-          >
-            {product.title}
+          <h1 className="glitch-text text-3xl md:text-4xl font-bold uppercase" data-text={product.name}>
+            {product.name}
           </h1>
         </div>
 
         <div className="flex items-baseline gap-4">
-          <span className="text-2xl font-bold text-primary">
-            ${price.toLocaleString()}
-          </span>
-          {comparePrice && (
+          <span className="text-2xl font-bold text-primary">${Number(product.price).toLocaleString()}</span>
+          {product.originalPrice && (
             <span className="text-muted-foreground line-through text-sm">
-              ${comparePrice.toLocaleString()}
+              ${Number(product.originalPrice).toLocaleString()}
             </span>
           )}
         </div>
 
         {product.description && (
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            {product.description}
-          </p>
+          <p className="text-sm text-muted-foreground leading-relaxed">{product.description}</p>
         )}
 
         {/* SIZES */}
-        {sizes.length > 0 && (
+        {product.sizes && product.sizes.length > 0 && (
           <div>
-            <p className="text-xs tracking-widest text-muted-foreground mb-2">SIZE</p>
+            <p className="text-xs tracking-widest text-muted-foreground mb-2">SIZE / TALLA</p>
             <div className="flex gap-2 flex-wrap">
-              {sizes.map((size) => (
+              {product.sizes.map((size) => (
                 <button
                   key={size}
-                  onClick={() => handleSizeSelect(size)}
+                  onClick={() => setSelectedSize(size)}
                   className={`border px-4 py-2 text-xs tracking-widest uppercase transition-colors ${
                     selectedSize === size
                       ? "border-primary bg-primary text-black"
@@ -496,14 +434,14 @@ function ProductDetail({ params }: { params: { handle: string } }) {
         )}
 
         {/* COLORS */}
-        {colors.length > 0 && (
+        {product.colors && product.colors.length > 0 && (
           <div>
             <p className="text-xs tracking-widest text-muted-foreground mb-2">COLOR</p>
             <div className="flex gap-2 flex-wrap">
-              {colors.map((color) => (
+              {product.colors.map((color) => (
                 <button
                   key={color}
-                  onClick={() => handleColorSelect(color)}
+                  onClick={() => setSelectedColor(color)}
                   className={`border px-4 py-2 text-xs tracking-widest uppercase transition-colors ${
                     selectedColor === color
                       ? "border-primary bg-primary text-black"
@@ -517,30 +455,7 @@ function ProductDetail({ params }: { params: { handle: string } }) {
           </div>
         )}
 
-        {/* VARIANTS (when not size/color options) */}
-        {sizes.length === 0 && colors.length === 0 && product.variants.length > 1 && (
-          <div>
-            <p className="text-xs tracking-widest text-muted-foreground mb-2">VARIANT</p>
-            <div className="flex gap-2 flex-wrap">
-              {product.variants.map((v) => (
-                <button
-                  key={v.id}
-                  onClick={() => setSelectedVariantId(v.id)}
-                  disabled={!v.availableForSale}
-                  className={`border px-4 py-2 text-xs tracking-widest uppercase transition-colors disabled:opacity-40 ${
-                    selectedVariantId === v.id
-                      ? "border-primary bg-primary text-black"
-                      : "border-border hover:border-primary"
-                  }`}
-                >
-                  {v.title}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {available ? (
+        {product.inStock ? (
           <button
             onClick={handleAdd}
             disabled={addToCart.isPending}
@@ -561,7 +476,7 @@ function ProductDetail({ params }: { params: { handle: string } }) {
           VIEW CART &rsaquo;
         </button>
 
-        {product.tags.length > 0 && (
+        {product.tags && product.tags.length > 0 && (
           <div className="flex gap-2 flex-wrap pt-4 border-t border-border">
             {product.tags.map((tag) => (
               <span key={tag} className="text-xs text-muted-foreground border border-border px-2 py-1">
@@ -585,9 +500,7 @@ function CartPage() {
   const updateItem = useUpdateCartItem();
   const removeItem = useRemoveCartItem();
   const qc = useQueryClient();
-
-  const invalidate = () =>
-    qc.invalidateQueries({ queryKey: getGetCartQueryKey({ sessionId }) });
+  const invalidate = () => qc.invalidateQueries({ queryKey: getGetCartQueryKey({ sessionId }) });
 
   if (isLoading) {
     return (
@@ -602,19 +515,14 @@ function CartPage() {
   return (
     <div className="max-w-3xl mx-auto">
       <div className="flex items-center gap-4 mb-8">
-        <h1 className="glitch-text text-3xl font-bold" data-text="CART">
-          TRANSMISSION CART
-        </h1>
+        <h1 className="glitch-text text-3xl font-bold" data-text="CART">TRANSMISSION CART</h1>
         <div className="flex-1 h-px bg-border" />
       </div>
 
       {items.length === 0 ? (
         <div className="border border-border p-16 text-center">
           <div className="text-muted-foreground text-xs tracking-widest mb-6">NO SIGNAL DETECTED</div>
-          <Link
-            href="/shop"
-            className="text-xs tracking-widest hover:text-foreground text-muted-foreground transition-colors"
-          >
+          <Link href="/shop" className="text-xs tracking-widest hover:text-foreground text-muted-foreground transition-colors">
             BROWSE CATALOG &rsaquo;
           </Link>
         </div>
@@ -628,11 +536,7 @@ function CartPage() {
               >
                 <div className="w-16 h-16 border border-border bg-card flex items-center justify-center flex-shrink-0 overflow-hidden">
                   {item.product?.imageUrl ? (
-                    <img
-                      src={item.product.imageUrl}
-                      alt={item.product.name}
-                      className="w-full h-full object-cover"
-                    />
+                    <img src={item.product.imageUrl} alt={item.product.name} className="w-full h-full object-cover" />
                   ) : (
                     <div className="text-muted-foreground text-xs">[ ]</div>
                   )}
@@ -641,37 +545,19 @@ function CartPage() {
                   <div className="font-bold text-xs uppercase tracking-wide truncate">
                     {item.product?.name ?? `ITEM #${item.productId}`}
                   </div>
-                  {item.size && (
-                    <div className="text-xs text-muted-foreground">SIZE: {item.size}</div>
-                  )}
-                  {item.color && (
-                    <div className="text-xs text-muted-foreground">COLOR: {item.color}</div>
-                  )}
+                  {item.size && <div className="text-xs text-muted-foreground">SIZE: {item.size}</div>}
+                  {item.color && <div className="text-xs text-muted-foreground">COLOR: {item.color}</div>}
                 </div>
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() =>
-                      updateItem.mutate(
-                        { itemId: item.id, data: { quantity: Math.max(1, item.quantity - 1) } },
-                        { onSuccess: invalidate },
-                      )
-                    }
+                    onClick={() => updateItem.mutate({ itemId: item.id, data: { quantity: Math.max(1, item.quantity - 1) } }, { onSuccess: invalidate })}
                     className="border border-border w-6 h-6 flex items-center justify-center hover:border-primary text-xs"
-                  >
-                    -
-                  </button>
+                  >-</button>
                   <span className="w-6 text-center text-xs">{item.quantity}</span>
                   <button
-                    onClick={() =>
-                      updateItem.mutate(
-                        { itemId: item.id, data: { quantity: item.quantity + 1 } },
-                        { onSuccess: invalidate },
-                      )
-                    }
+                    onClick={() => updateItem.mutate({ itemId: item.id, data: { quantity: item.quantity + 1 } }, { onSuccess: invalidate })}
                     className="border border-border w-6 h-6 flex items-center justify-center hover:border-primary text-xs"
-                  >
-                    +
-                  </button>
+                  >+</button>
                 </div>
                 <div className="text-xs font-bold text-primary w-20 text-right">
                   ${(Number(item.price) * item.quantity).toLocaleString()}
@@ -679,20 +565,14 @@ function CartPage() {
                 <button
                   onClick={() => removeItem.mutate({ itemId: item.id }, { onSuccess: invalidate })}
                   className="text-muted-foreground hover:text-destructive transition-colors text-xs ml-2"
-                >
-                  [X]
-                </button>
+                >[X]</button>
               </div>
             ))}
           </div>
-
           <div className="border border-border p-4 flex justify-between items-center">
             <span className="text-xs tracking-widest text-muted-foreground">TOTAL TRANSMISSION</span>
-            <span className="text-xl font-bold text-primary">
-              ${Number(cart?.total ?? 0).toLocaleString()}
-            </span>
+            <span className="text-xl font-bold text-primary">${Number(cart?.total ?? 0).toLocaleString()}</span>
           </div>
-
           <Link
             href="/checkout"
             className="border border-primary px-8 py-4 text-center text-sm tracking-[0.3em] uppercase font-bold hover:bg-primary hover:text-black transition-colors"
@@ -723,10 +603,7 @@ function CheckoutPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (document.getElementById("mp-sdk-script")) {
-      setMpReady(true);
-      return;
-    }
+    if (document.getElementById("mp-sdk-script")) { setMpReady(true); return; }
     const script = document.createElement("script");
     script.id = "mp-sdk-script";
     script.src = "https://sdk.mercadopago.com/js/v2";
@@ -739,39 +616,23 @@ function CheckoutPage() {
     const pubKey = import.meta.env.VITE_MP_PUBLIC_KEY;
     if (!pubKey) return;
     const initBrick = async () => {
-      // @ts-expect-error MercadoPago loaded via script
+      // @ts-expect-error loaded via script
       const mp = new window.MercadoPago(pubKey, { locale: "es-AR" });
-      const bricksBuilder = mp.bricks();
       try {
-        await bricksBuilder.create("wallet", "mp-wallet-container", {
+        await mp.bricks().create("wallet", "mp-wallet-container", {
           initialization: { preferenceId },
-          callbacks: {
-            onReady: () => {},
-            onError: (err: unknown) => {
-              console.error("MP Brick error:", err);
-              setError("Error al cargar el pago. Intenta de nuevo.");
-            },
-          },
+          callbacks: { onReady: () => {}, onError: () => setError("Error al cargar el pago.") },
         });
-      } catch (e) {
-        console.error("Error init MP brick:", e);
-      }
+      } catch (e) { console.error(e); }
     };
     initBrick();
   }, [mpReady, preferenceId, step]);
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.email.trim()) {
-      setError("Completa todos los campos.");
-      return;
-    }
-    if (!cart?.items.length) {
-      setError("El carrito esta vacio.");
-      return;
-    }
-    setError("");
-    setStep("processing");
+    if (!form.name.trim() || !form.email.trim()) { setError("Completa todos los campos."); return; }
+    if (!cart?.items.length) { setError("El carrito está vacío."); return; }
+    setError(""); setStep("processing");
     try {
       const order = await new Promise<{ id: number }>((resolve, reject) => {
         createOrder.mutate(
@@ -790,10 +651,7 @@ function CheckoutPage() {
               })),
             },
           },
-          {
-            onSuccess: (data) => resolve(data as { id: number }),
-            onError: reject,
-          },
+          { onSuccess: (d) => resolve(d as { id: number }), onError: reject },
         );
       });
       setOrderId(order.id);
@@ -818,21 +676,12 @@ function CheckoutPage() {
             },
           },
           {
-            onSuccess: (data) => {
-              const pref = data as { id: string };
-              setPreferenceId(pref.id);
-              setStep("payment");
-              resolve();
-            },
+            onSuccess: (d) => { setPreferenceId((d as { id: string }).id); setStep("payment"); resolve(); },
             onError: reject,
           },
         );
       });
-    } catch (err) {
-      console.error(err);
-      setError("Error al procesar el pedido. Intenta de nuevo.");
-      setStep("form");
-    }
+    } catch { setError("Error al procesar el pedido. Intenta de nuevo."); setStep("form"); }
   };
 
   const items = cart?.items ?? [];
@@ -840,9 +689,7 @@ function CheckoutPage() {
   return (
     <div className="max-w-2xl mx-auto">
       <div className="flex items-center gap-4 mb-8">
-        <h1 className="glitch-text text-3xl font-bold" data-text="CHECKOUT">
-          SECURE CHANNEL
-        </h1>
+        <h1 className="glitch-text text-3xl font-bold" data-text="CHECKOUT">SECURE CHANNEL</h1>
         <div className="flex-1 h-px bg-border" />
       </div>
 
@@ -866,34 +713,19 @@ function CheckoutPage() {
         <form onSubmit={handleFormSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <label className="text-xs tracking-widest text-muted-foreground">NOMBRE COMPLETO</label>
-            <input
-              type="text"
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            <input type="text" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               className="bg-card border border-border p-3 text-sm font-mono focus:outline-none focus:border-primary transition-colors"
-              placeholder="John Doe"
-            />
+              placeholder="John Doe" />
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-xs tracking-widest text-muted-foreground">EMAIL</label>
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+            <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
               className="bg-card border border-border p-3 text-sm font-mono focus:outline-none focus:border-primary transition-colors"
-              placeholder="you@crew.com"
-            />
+              placeholder="you@crew.com" />
           </div>
-          {error && (
-            <div className="text-destructive text-xs tracking-widest border border-destructive p-3">
-              {error}
-            </div>
-          )}
-          <button
-            type="submit"
-            disabled={!cart?.items.length}
-            className="border border-primary px-8 py-4 text-sm tracking-[0.3em] uppercase font-bold hover:bg-primary hover:text-black transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
+          {error && <div className="text-destructive text-xs tracking-widest border border-destructive p-3">{error}</div>}
+          <button type="submit" disabled={!cart?.items.length}
+            className="border border-primary px-8 py-4 text-sm tracking-[0.3em] uppercase font-bold hover:bg-primary hover:text-black transition-colors disabled:opacity-40">
             [ CONTINUE TO PAYMENT ]
           </button>
         </form>
@@ -901,30 +733,17 @@ function CheckoutPage() {
 
       {step === "processing" && (
         <div className="border border-border p-12 text-center">
-          <div className="text-muted-foreground text-xs tracking-[0.4em] animate-pulse mb-4">
-            ESTABLISHING SECURE CONNECTION...
-          </div>
+          <div className="text-muted-foreground text-xs tracking-[0.4em] animate-pulse mb-4">ESTABLISHING SECURE CONNECTION...</div>
           <div className="text-xs text-muted-foreground">ORDER ID: {orderId}</div>
         </div>
       )}
 
       {step === "payment" && (
         <div>
-          <div className="text-xs tracking-widest text-muted-foreground mb-4">
-            MERCADOPAGO SECURE GATEWAY
-          </div>
-          <div className="border border-border p-4 bg-white">
-            <div id="mp-wallet-container" />
-          </div>
-          {error && (
-            <div className="text-destructive text-xs tracking-widest border border-destructive p-3 mt-4">
-              {error}
-            </div>
-          )}
-          <button
-            onClick={() => setStep("form")}
-            className="text-xs text-muted-foreground tracking-widest hover:text-foreground transition-colors mt-4"
-          >
+          <div className="text-xs tracking-widest text-muted-foreground mb-4">MERCADOPAGO SECURE GATEWAY</div>
+          <div className="border border-border p-4 bg-white"><div id="mp-wallet-container" /></div>
+          {error && <div className="text-destructive text-xs tracking-widest border border-destructive p-3 mt-4">{error}</div>}
+          <button onClick={() => setStep("form")} className="text-xs text-muted-foreground tracking-widest hover:text-foreground transition-colors mt-4">
             &lsaquo; BACK
           </button>
         </div>
@@ -938,17 +757,11 @@ function OrderSuccess() {
   return (
     <div className="text-center py-20 flex flex-col items-center gap-6">
       <p className="text-xs tracking-[0.5em] text-muted-foreground">TRANSMISSION STATUS</p>
-      <h1 className="glitch-text text-4xl md:text-6xl font-bold" data-text="RECEIVED">
-        RECEIVED
-      </h1>
+      <h1 className="glitch-text text-4xl md:text-6xl font-bold" data-text="RECEIVED">RECEIVED</h1>
       <p className="text-sm text-muted-foreground tracking-widest max-w-sm">
-        Your order has been logged in the mainframe.
-        A confirmation will be transmitted to your channel.
+        Your order has been logged in the mainframe. A confirmation will be transmitted to your channel.
       </p>
-      <Link
-        href="/"
-        className="mt-4 border border-border px-8 py-3 text-xs tracking-widest uppercase hover:border-primary transition-colors"
-      >
+      <Link href="/" className="mt-4 border border-border px-8 py-3 text-xs tracking-widest uppercase hover:border-primary transition-colors">
         RETURN TO BROADCAST
       </Link>
     </div>
@@ -968,9 +781,7 @@ function RouterContent() {
         <Route path="/order-success" component={OrderSuccess} />
         <Route>
           <div className="text-center py-20">
-            <div className="text-destructive text-4xl font-bold mb-4 glitch-text" data-text="404">
-              404
-            </div>
+            <div className="text-destructive text-4xl font-bold mb-4 glitch-text" data-text="404">404</div>
             <div className="text-muted-foreground text-xs tracking-widest">SIGNAL NOT FOUND</div>
           </div>
         </Route>
@@ -980,20 +791,12 @@ function RouterContent() {
 }
 
 function App() {
-  const [booting, setBooting] = useState(() => {
-    return !sessionStorage.getItem("crew_booted");
-  });
-
-  const handleBootDone = () => {
-    sessionStorage.setItem("crew_booted", "1");
-    setBooting(false);
-  };
-
+  const [booting, setBooting] = useState(() => !sessionStorage.getItem("crew_booted"));
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          {booting && <BootScreen onDone={handleBootDone} />}
+          {booting && <BootScreen onDone={() => { sessionStorage.setItem("crew_booted", "1"); setBooting(false); }} />}
           <RouterContent />
         </WouterRouter>
         <Toaster />
