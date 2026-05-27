@@ -1,0 +1,26 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "FE6BorLfMgXTiBwFv4iDj"
+uri = "file://artifacts/crew/public/assets/hero.png"
+type = "image"
+title = "glitchy vhs streetwear home background"
+
+[[generated]]
+id = "B71gP8DalY2MzRIrP_pHZ"
+uri = "file://artifacts/crew/public/assets/product1.png"
+type = "image"
+title = "glitch hoodie product shot"
+
+[[generated]]
+id = "1D8L9MCVTu7gKZ-79Kz4Q"
+uri = "file://artifacts/crew/public/assets/product2.png"
+type = "image"
+title = "glitch sneaker product shot"
+
+[[generated]]
+id = "92BVeEnmpfVUTxN9oe6tr"
+uri = "file://artifacts/crew/public/assets/product3.png"
+type = "image"
+title = "glitch tee product shot"

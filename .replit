@@ -1,4 +1,4 @@
-modules = ["nodejs-24"]
+modules = ["nodejs-24", "postgresql-16"]
 
 [deployment]
 router = "application"
@@ -26,3 +26,17 @@ externalPort = 8080
 [[ports]]
 localPort = 8081
 externalPort = 80
+
+[[ports]]
+localPort = 24419
+externalPort = 3000
+
+[userenv]
+
+[userenv.shared]
+MP_PUBLIC_KEY = "APP_USR-02963e27-1da9-4636-a96e-ede4193ebdc1"
+VITE_MP_PUBLIC_KEY = "APP_USR-02963e27-1da9-4636-a96e-ede4193ebdc1"
+MP_ACCESS_TOKEN = "APP_USR-7936523330239450-052718-6d57161dfe63c6967a1e6312e70aa15c-2212303530"
+
+[nix]
+channel = "stable-25_05"
