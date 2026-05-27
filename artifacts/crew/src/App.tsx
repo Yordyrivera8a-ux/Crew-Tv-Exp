@@ -6,22 +6,26 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
 import { useSession } from "@/hooks/use-session";
 import {
-  useGetFeaturedProducts,
-  useListProducts,
-  useGetProduct,
-  useGetCategories,
   useGetCart,
   useAddToCart,
   useUpdateCartItem,
   useRemoveCartItem,
   useCreateOrder,
   useCreatePaymentPreference,
-  useGetStoreStats,
-  getGetProductQueryKey,
   getGetCartQueryKey,
-  getGetFeaturedProductsQueryKey,
-  getListProductsQueryKey,
 } from "@workspace/api-client-react";
+import {
+  useShopifyCollections,
+  useShopifyProducts,
+  useShopifyProduct,
+  getProductPrice,
+  getProductComparePrice,
+  isProductAvailable,
+  getProductSizes,
+  getProductColors,
+  getProductCategory,
+  type ShopifyProduct,
+} from "@/hooks/use-shopify";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30000 } },
@@ -73,23 +77,82 @@ function BootScreen({ onDone }: { onDone: () => void }) {
   );
 }
 
+/* ─── PRODUCT CARD ─────────────────────────────────────────── */
+function ProductCard({ product, size = "md" }: { product: ShopifyProduct; size?: "sm" | "md" }) {
+  const price = getProductPrice(product);
+  const comparePrice = getProductComparePrice(product);
+  const available = isProductAvailable(product);
+  const category = getProductCategory(product);
+  const img = product.images[0]?.url;
+
+  return (
+    <Link
+      href={`/product/${product.handle}`}
+      className="product-card block border border-border hover:border-primary transition-all duration-300 group glitch-hover"
+    >
+      <div className={`${size === "sm" ? "aspect-[3/4]" : "aspect-[3/4]"} bg-card border-b border-border relative overflow-hidden flex items-center justify-center`}>
+        {img ? (
+          <img
+            src={img}
+            alt={product.title}
+            className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs tracking-widest">
+            <span className="static-fade">[ NO SIGNAL ]</span>
+          </div>
+        )}
+        <div className="absolute top-2 right-2 text-xs border border-primary px-2 py-1 bg-black">
+          {category.toUpperCase()}
+        </div>
+        {!available && (
+          <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+            <span className="text-xs tracking-widest text-destructive border border-destructive px-3 py-1">
+              SOLD OUT
+            </span>
+          </div>
+        )}
+      </div>
+      <div className={`${size === "sm" ? "p-3" : "p-4"} flex justify-between items-start`}>
+        <div className="flex-1 min-w-0 mr-2">
+          <div className="font-bold text-xs uppercase tracking-wide truncate">{product.title}</div>
+          {size === "md" && product.tags.length > 0 && (
+            <div className="text-xs text-muted-foreground mt-1">
+              {product.tags.slice(0, 2).join(" / ").toUpperCase()}
+            </div>
+          )}
+        </div>
+        <div className="text-right flex-shrink-0">
+          {comparePrice && (
+            <div className="text-xs text-muted-foreground line-through">
+              ${comparePrice.toLocaleString()}
+            </div>
+          )}
+          <div className="font-bold text-primary text-xs">
+            ${price.toLocaleString()}
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
 /* ─── HOME ─────────────────────────────────────────────────── */
 function Home() {
-  const { data: featured, isLoading } = useGetFeaturedProducts();
-  const { data: stats } = useGetStoreStats();
+  const { data: featured, isLoading } = useShopifyProducts(undefined, undefined);
+  const { data: collections } = useShopifyCollections();
+
+  const featuredProducts = featured?.slice(0, 6) ?? [];
 
   return (
     <div className="flex flex-col gap-16">
       {/* HERO */}
       <section className="min-h-[70vh] flex flex-col items-center justify-center text-center gap-6 relative">
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-green-900/5 to-transparent pointer-events-none" />
-        <p className="text-xs tracking-[0.5em] text-muted-foreground" data-testid="hero-broadcast">
-          NOW BROADCASTING
-        </p>
+        <p className="text-xs tracking-[0.5em] text-muted-foreground">NOW BROADCASTING</p>
         <h1
           className="glitch-text text-5xl md:text-8xl font-bold tracking-tighter"
           data-text="CREW"
-          data-testid="hero-title"
         >
           CREW
         </h1>
@@ -100,19 +163,16 @@ function Home() {
           <Link
             href="/shop"
             className="border border-primary px-8 py-3 text-sm tracking-widest uppercase hover:bg-primary hover:text-black transition-colors"
-            data-testid="link-shop"
           >
             [ ENTER CATALOG ]
           </Link>
         </div>
 
-        {stats && (
-          <div className="flex gap-8 mt-8 text-xs text-muted-foreground tracking-widest">
-            <span data-testid="stat-products">{stats.totalProducts} PIECES</span>
+        {collections && (
+          <div className="flex gap-8 mt-8 text-xs text-muted-foreground tracking-widest flex-wrap justify-center">
+            <span>{featured?.length ?? 0} PIECES</span>
             <span>//</span>
-            <span data-testid="stat-categories">{stats.categories} CATEGORIES</span>
-            <span>//</span>
-            <span data-testid="stat-featured">{stats.featuredCount} FEATURED</span>
+            <span>{collections.length} COLLECTIONS</span>
           </div>
         )}
       </section>
@@ -134,50 +194,8 @@ function Home() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {featured?.map((p) => (
-              <Link
-                key={p.id}
-                href={`/product/${p.id}`}
-                className="product-card block border border-border hover:border-primary transition-all duration-300 group glitch-hover"
-                data-testid={`card-product-${p.id}`}
-              >
-                <div className="aspect-[3/4] bg-card border-b border-border relative overflow-hidden flex items-center justify-center">
-                  {p.imageUrl ? (
-                    <img
-                      src={p.imageUrl}
-                      alt={p.name}
-                      className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs tracking-widest">
-                      <span className="static-fade">[ NO SIGNAL ]</span>
-                    </div>
-                  )}
-                  <div className="absolute top-2 right-2 text-xs border border-primary px-2 py-1 bg-black">
-                    {p.category.toUpperCase()}
-                  </div>
-                </div>
-                <div className="p-4 flex justify-between items-start">
-                  <div>
-                    <div className="font-bold text-sm uppercase tracking-wide">{p.name}</div>
-                    {p.tags && p.tags.length > 0 && (
-                      <div className="text-xs text-muted-foreground mt-1">
-                        {p.tags.slice(0, 2).join(" / ").toUpperCase()}
-                      </div>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    {p.originalPrice && (
-                      <div className="text-xs text-muted-foreground line-through">
-                        ${Number(p.originalPrice).toLocaleString()}
-                      </div>
-                    )}
-                    <div className="font-bold text-primary" data-testid={`text-price-${p.id}`}>
-                      ${Number(p.price).toLocaleString()}
-                    </div>
-                  </div>
-                </div>
-              </Link>
+            {featuredProducts.map((p) => (
+              <ProductCard key={p.id} product={p} size="md" />
             ))}
           </div>
         )}
@@ -191,6 +209,38 @@ function Home() {
           </Link>
         </div>
       </section>
+
+      {/* COLLECTIONS */}
+      {collections && collections.length > 0 && (
+        <section>
+          <div className="flex items-center gap-4 mb-8">
+            <h2 className="text-xs tracking-[0.5em] text-muted-foreground uppercase">
+              COLLECTIONS
+            </h2>
+            <div className="flex-1 h-px bg-border" />
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {collections.map((col) => (
+              <Link
+                key={col.id}
+                href={`/shop?collection=${col.handle}`}
+                className="block border border-border hover:border-primary transition-all group p-4 text-center"
+              >
+                {col.image && (
+                  <div className="aspect-square mb-3 overflow-hidden">
+                    <img
+                      src={col.image.url}
+                      alt={col.image.altText ?? col.title}
+                      className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
+                    />
+                  </div>
+                )}
+                <div className="text-xs font-bold uppercase tracking-widest">{col.title}</div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* MANIFESTO */}
       <section className="border border-border p-8 md:p-16 text-center">
@@ -206,16 +256,20 @@ function Home() {
 
 /* ─── SHOP ─────────────────────────────────────────────────── */
 function Shop() {
-  const [selectedCategory, setSelectedCategory] = useState<string>("");
-  const { data: categories } = useGetCategories();
-  const { data: products, isLoading } = useListProducts(
-    selectedCategory ? { category: selectedCategory } : undefined,
+  const [location] = useLocation();
+  const params = new URLSearchParams(location.includes("?") ? location.split("?")[1] : "");
+  const initialCollection = params.get("collection") ?? "";
+
+  const [selectedCollection, setSelectedCollection] = useState<string>(initialCollection);
+  const { data: collections } = useShopifyCollections();
+  const { data: products, isLoading } = useShopifyProducts(
+    selectedCollection || undefined,
   );
 
   return (
     <div>
       <div className="flex items-center gap-4 mb-8">
-        <h1 className="glitch-text text-3xl font-bold" data-text="CATALOG" data-testid="shop-title">
+        <h1 className="glitch-text text-3xl font-bold" data-text="CATALOG">
           CATALOG
         </h1>
         <div className="flex-1 h-px bg-border" />
@@ -224,31 +278,29 @@ function Shop() {
         </span>
       </div>
 
-      {/* CATEGORY FILTER */}
-      <div className="flex gap-2 flex-wrap mb-8" data-testid="category-filter">
+      {/* COLLECTION FILTER */}
+      <div className="flex gap-2 flex-wrap mb-8">
         <button
-          onClick={() => setSelectedCategory("")}
+          onClick={() => setSelectedCollection("")}
           className={`text-xs px-4 py-2 border tracking-widest uppercase transition-colors ${
-            !selectedCategory
+            !selectedCollection
               ? "border-primary bg-primary text-black"
               : "border-border hover:border-primary"
           }`}
-          data-testid="filter-all"
         >
           ALL
         </button>
-        {categories?.map((cat) => (
+        {collections?.map((col) => (
           <button
-            key={cat}
-            onClick={() => setSelectedCategory(cat === selectedCategory ? "" : cat)}
+            key={col.id}
+            onClick={() => setSelectedCollection(col.handle === selectedCollection ? "" : col.handle)}
             className={`text-xs px-4 py-2 border tracking-widest uppercase transition-colors ${
-              selectedCategory === cat
+              selectedCollection === col.handle
                 ? "border-primary bg-primary text-black"
                 : "border-border hover:border-primary"
             }`}
-            data-testid={`filter-${cat}`}
           >
-            {cat.toUpperCase()}
+            {col.title.toUpperCase()}
           </button>
         ))}
       </div>
@@ -259,47 +311,15 @@ function Shop() {
             <div key={i} className="border border-border aspect-[3/4] animate-pulse bg-card" />
           ))}
         </div>
-      ) : (
+      ) : products && products.length > 0 ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {products?.map((p) => (
-            <Link
-              key={p.id}
-              href={`/product/${p.id}`}
-              className="product-card block border border-border hover:border-primary transition-all group"
-              data-testid={`card-product-${p.id}`}
-            >
-              <div className="aspect-[3/4] bg-card border-b border-border relative flex items-center justify-center overflow-hidden">
-                {p.imageUrl ? (
-                  <img
-                    src={p.imageUrl}
-                    alt={p.name}
-                    className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
-                  />
-                ) : (
-                  <div className="text-muted-foreground text-xs text-center px-2">
-                    <div className="text-2xl mb-2">[ ]</div>
-                    <div className="tracking-widest">{p.category.toUpperCase()}</div>
-                  </div>
-                )}
-                {!p.inStock && (
-                  <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                    <span className="text-xs tracking-widest text-destructive border border-destructive px-3 py-1">
-                      SOLD OUT
-                    </span>
-                  </div>
-                )}
-              </div>
-              <div className="p-3">
-                <div className="text-xs font-bold uppercase tracking-wide mb-1">{p.name}</div>
-                <div className="flex justify-between items-center">
-                  <div className="text-xs text-muted-foreground">{p.category.toUpperCase()}</div>
-                  <div className="text-xs font-bold text-primary" data-testid={`text-price-${p.id}`}>
-                    ${Number(p.price).toLocaleString()}
-                  </div>
-                </div>
-              </div>
-            </Link>
+          {products.map((p) => (
+            <ProductCard key={p.id} product={p} size="sm" />
           ))}
+        </div>
+      ) : (
+        <div className="border border-border p-16 text-center">
+          <div className="text-muted-foreground text-xs tracking-widest">NO SIGNAL DETECTED</div>
         </div>
       )}
     </div>
@@ -307,25 +327,27 @@ function Shop() {
 }
 
 /* ─── PRODUCT DETAIL ───────────────────────────────────────── */
-function ProductDetail({ params }: { params: { id: string } }) {
-  const id = parseInt(params.id, 10);
-  const { data: product, isLoading } = useGetProduct(id, {
-    query: { enabled: !!id, queryKey: getGetProductQueryKey(id) },
-  });
+function ProductDetail({ params }: { params: { handle: string } }) {
+  const { data: product, isLoading } = useShopifyProduct(params.handle);
   const sessionId = useSession();
   const addToCart = useAddToCart();
   const qc = useQueryClient();
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [selectedColor, setSelectedColor] = useState<string>("");
+  const [selectedVariantId, setSelectedVariantId] = useState<string>("");
   const [added, setAdded] = useState(false);
   const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (product?.variants[0]) {
+      setSelectedVariantId(product.variants[0].id);
+    }
+  }, [product]);
 
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-muted-foreground animate-pulse tracking-widest">
-          LOADING SIGNAL...
-        </div>
+        <div className="text-muted-foreground animate-pulse tracking-widest">LOADING SIGNAL...</div>
       </div>
     );
   }
@@ -337,17 +359,49 @@ function ProductDetail({ params }: { params: { id: string } }) {
     );
   }
 
+  const price = getProductPrice(product);
+  const comparePrice = getProductComparePrice(product);
+  const available = isProductAvailable(product);
+  const sizes = getProductSizes(product);
+  const colors = getProductColors(product);
+  const category = getProductCategory(product);
+
+  const handleSizeSelect = (size: string) => {
+    setSelectedSize(size);
+    const variant = product.variants.find((v) =>
+      v.selectedOptions.some(
+        (o) => (o.name.toLowerCase() === "size" || o.name.toLowerCase() === "talle") && o.value === size,
+      ),
+    );
+    if (variant) setSelectedVariantId(variant.id);
+  };
+
+  const handleColorSelect = (color: string) => {
+    setSelectedColor(color);
+    const variant = product.variants.find((v) =>
+      v.selectedOptions.some(
+        (o) => o.name.toLowerCase() === "color" && o.value === color,
+      ),
+    );
+    if (variant) setSelectedVariantId(variant.id);
+  };
+
   const handleAdd = () => {
     if (!sessionId) return;
     addToCart.mutate(
       {
         data: {
           sessionId,
-          productId: product.id,
+          productId: 0,
           quantity: 1,
           size: selectedSize || undefined,
           color: selectedColor || undefined,
-          price: Number(product.price),
+          price,
+          shopifyProductId: product.id,
+          shopifyVariantId: selectedVariantId || undefined,
+          shopifyHandle: product.handle,
+          productName: product.title,
+          productImage: product.images[0]?.url,
         },
       },
       {
@@ -362,66 +416,77 @@ function ProductDetail({ params }: { params: { id: string } }) {
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-      {/* IMAGE */}
-      <div className="border border-border relative overflow-hidden product-card">
-        <div className="aspect-[3/4] flex items-center justify-center bg-card">
-          {product.imageUrl ? (
-            <img
-              src={product.imageUrl}
-              alt={product.name}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="text-muted-foreground text-xs tracking-widest">[ NO SIGNAL ]</div>
-          )}
+      {/* IMAGES */}
+      <div className="flex flex-col gap-4">
+        <div className="border border-border relative overflow-hidden product-card">
+          <div className="aspect-[3/4] flex items-center justify-center bg-card">
+            {product.images[0] ? (
+              <img
+                src={product.images[0].url}
+                alt={product.images[0].altText ?? product.title}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="text-muted-foreground text-xs tracking-widest">[ NO SIGNAL ]</div>
+            )}
+          </div>
         </div>
+        {product.images.length > 1 && (
+          <div className="grid grid-cols-4 gap-2">
+            {product.images.slice(1, 5).map((img, i) => (
+              <div key={i} className="aspect-square border border-border overflow-hidden">
+                <img src={img.url} alt={img.altText ?? product.title} className="w-full h-full object-cover" />
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* DETAILS */}
       <div className="flex flex-col gap-6">
         <div>
           <p className="text-xs tracking-[0.4em] text-muted-foreground mb-2">
-            {product.category.toUpperCase()} // CREW
+            {category.toUpperCase()} // CREW
           </p>
           <h1
             className="glitch-text text-3xl md:text-4xl font-bold uppercase"
-            data-text={product.name}
-            data-testid="product-title"
+            data-text={product.title}
           >
-            {product.name}
+            {product.title}
           </h1>
         </div>
 
         <div className="flex items-baseline gap-4">
-          <span className="text-2xl font-bold text-primary" data-testid="text-price">
-            ${Number(product.price).toLocaleString()}
+          <span className="text-2xl font-bold text-primary">
+            ${price.toLocaleString()}
           </span>
-          {product.originalPrice && (
+          {comparePrice && (
             <span className="text-muted-foreground line-through text-sm">
-              ${Number(product.originalPrice).toLocaleString()}
+              ${comparePrice.toLocaleString()}
             </span>
           )}
         </div>
 
-        <p className="text-sm text-muted-foreground leading-relaxed" data-testid="product-description">
-          {product.description}
-        </p>
+        {product.description && (
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            {product.description}
+          </p>
+        )}
 
         {/* SIZES */}
-        {product.sizes && product.sizes.length > 0 && (
+        {sizes.length > 0 && (
           <div>
             <p className="text-xs tracking-widest text-muted-foreground mb-2">SIZE</p>
-            <div className="flex gap-2 flex-wrap" data-testid="size-selector">
-              {product.sizes.map((size) => (
+            <div className="flex gap-2 flex-wrap">
+              {sizes.map((size) => (
                 <button
                   key={size}
-                  onClick={() => setSelectedSize(size)}
+                  onClick={() => handleSizeSelect(size)}
                   className={`border px-4 py-2 text-xs tracking-widest uppercase transition-colors ${
                     selectedSize === size
                       ? "border-primary bg-primary text-black"
                       : "border-border hover:border-primary"
                   }`}
-                  data-testid={`size-${size}`}
                 >
                   {size}
                 </button>
@@ -431,20 +496,19 @@ function ProductDetail({ params }: { params: { id: string } }) {
         )}
 
         {/* COLORS */}
-        {product.colors && product.colors.length > 0 && (
+        {colors.length > 0 && (
           <div>
             <p className="text-xs tracking-widest text-muted-foreground mb-2">COLOR</p>
-            <div className="flex gap-2 flex-wrap" data-testid="color-selector">
-              {product.colors.map((color) => (
+            <div className="flex gap-2 flex-wrap">
+              {colors.map((color) => (
                 <button
                   key={color}
-                  onClick={() => setSelectedColor(color)}
+                  onClick={() => handleColorSelect(color)}
                   className={`border px-4 py-2 text-xs tracking-widest uppercase transition-colors ${
                     selectedColor === color
                       ? "border-primary bg-primary text-black"
                       : "border-border hover:border-primary"
                   }`}
-                  data-testid={`color-${color}`}
                 >
                   {color}
                 </button>
@@ -453,12 +517,34 @@ function ProductDetail({ params }: { params: { id: string } }) {
           </div>
         )}
 
-        {product.inStock ? (
+        {/* VARIANTS (when not size/color options) */}
+        {sizes.length === 0 && colors.length === 0 && product.variants.length > 1 && (
+          <div>
+            <p className="text-xs tracking-widest text-muted-foreground mb-2">VARIANT</p>
+            <div className="flex gap-2 flex-wrap">
+              {product.variants.map((v) => (
+                <button
+                  key={v.id}
+                  onClick={() => setSelectedVariantId(v.id)}
+                  disabled={!v.availableForSale}
+                  className={`border px-4 py-2 text-xs tracking-widest uppercase transition-colors disabled:opacity-40 ${
+                    selectedVariantId === v.id
+                      ? "border-primary bg-primary text-black"
+                      : "border-border hover:border-primary"
+                  }`}
+                >
+                  {v.title}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {available ? (
           <button
             onClick={handleAdd}
             disabled={addToCart.isPending}
             className="border border-primary px-8 py-4 text-sm tracking-[0.3em] uppercase font-bold hover:bg-primary hover:text-black transition-colors disabled:opacity-50"
-            data-testid="button-add-to-cart"
           >
             {added ? "[ TRANSMITTED ]" : addToCart.isPending ? "[ SENDING... ]" : "[ ADD TO CART ]"}
           </button>
@@ -475,7 +561,7 @@ function ProductDetail({ params }: { params: { id: string } }) {
           VIEW CART &rsaquo;
         </button>
 
-        {product.tags && product.tags.length > 0 && (
+        {product.tags.length > 0 && (
           <div className="flex gap-2 flex-wrap pt-4 border-t border-border">
             {product.tags.map((tag) => (
               <span key={tag} className="text-xs text-muted-foreground border border-border px-2 py-1">
@@ -506,9 +592,7 @@ function CartPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-muted-foreground animate-pulse tracking-widest">
-          LOADING CART...
-        </div>
+        <div className="text-muted-foreground animate-pulse tracking-widest">LOADING CART...</div>
       </div>
     );
   }
@@ -518,11 +602,7 @@ function CartPage() {
   return (
     <div className="max-w-3xl mx-auto">
       <div className="flex items-center gap-4 mb-8">
-        <h1
-          className="glitch-text text-3xl font-bold"
-          data-text="CART"
-          data-testid="cart-title"
-        >
+        <h1 className="glitch-text text-3xl font-bold" data-text="CART">
           TRANSMISSION CART
         </h1>
         <div className="flex-1 h-px bg-border" />
@@ -530,9 +610,7 @@ function CartPage() {
 
       {items.length === 0 ? (
         <div className="border border-border p-16 text-center">
-          <div className="text-muted-foreground text-xs tracking-widest mb-6">
-            NO SIGNAL DETECTED
-          </div>
+          <div className="text-muted-foreground text-xs tracking-widest mb-6">NO SIGNAL DETECTED</div>
           <Link
             href="/shop"
             className="text-xs tracking-widest hover:text-foreground text-muted-foreground transition-colors"
@@ -542,12 +620,11 @@ function CartPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="border border-border" data-testid="cart-items">
+          <div className="border border-border">
             {items.map((item, idx) => (
               <div
                 key={item.id}
                 className={`flex items-center gap-4 p-4 ${idx < items.length - 1 ? "border-b border-border" : ""}`}
-                data-testid={`cart-item-${item.id}`}
               >
                 <div className="w-16 h-16 border border-border bg-card flex items-center justify-center flex-shrink-0 overflow-hidden">
                   {item.product?.imageUrl ? (
@@ -580,13 +657,10 @@ function CartPage() {
                       )
                     }
                     className="border border-border w-6 h-6 flex items-center justify-center hover:border-primary text-xs"
-                    data-testid={`button-decrease-${item.id}`}
                   >
                     -
                   </button>
-                  <span className="w-6 text-center text-xs" data-testid={`text-quantity-${item.id}`}>
-                    {item.quantity}
-                  </span>
+                  <span className="w-6 text-center text-xs">{item.quantity}</span>
                   <button
                     onClick={() =>
                       updateItem.mutate(
@@ -595,23 +669,16 @@ function CartPage() {
                       )
                     }
                     className="border border-border w-6 h-6 flex items-center justify-center hover:border-primary text-xs"
-                    data-testid={`button-increase-${item.id}`}
                   >
                     +
                   </button>
                 </div>
-                <div className="text-xs font-bold text-primary w-20 text-right" data-testid={`text-price-${item.id}`}>
+                <div className="text-xs font-bold text-primary w-20 text-right">
                   ${(Number(item.price) * item.quantity).toLocaleString()}
                 </div>
                 <button
-                  onClick={() =>
-                    removeItem.mutate(
-                      { itemId: item.id },
-                      { onSuccess: invalidate },
-                    )
-                  }
+                  onClick={() => removeItem.mutate({ itemId: item.id }, { onSuccess: invalidate })}
                   className="text-muted-foreground hover:text-destructive transition-colors text-xs ml-2"
-                  data-testid={`button-remove-${item.id}`}
                 >
                   [X]
                 </button>
@@ -621,7 +688,7 @@ function CartPage() {
 
           <div className="border border-border p-4 flex justify-between items-center">
             <span className="text-xs tracking-widest text-muted-foreground">TOTAL TRANSMISSION</span>
-            <span className="text-xl font-bold text-primary" data-testid="text-total">
+            <span className="text-xl font-bold text-primary">
               ${Number(cart?.total ?? 0).toLocaleString()}
             </span>
           </div>
@@ -629,7 +696,6 @@ function CartPage() {
           <Link
             href="/checkout"
             className="border border-primary px-8 py-4 text-center text-sm tracking-[0.3em] uppercase font-bold hover:bg-primary hover:text-black transition-colors"
-            data-testid="link-checkout"
           >
             [ INITIATE CHECKOUT ]
           </Link>
@@ -656,7 +722,6 @@ function CheckoutPage() {
   const [form, setForm] = useState({ name: "", email: "" });
   const [error, setError] = useState("");
 
-  // Load MP SDK script
   useEffect(() => {
     if (document.getElementById("mp-sdk-script")) {
       setMpReady(true);
@@ -669,18 +734,14 @@ function CheckoutPage() {
     document.head.appendChild(script);
   }, []);
 
-  // Initialize MP Bricks once preference is ready
   useEffect(() => {
     if (!mpReady || !preferenceId || step !== "payment") return;
-
     const pubKey = import.meta.env.VITE_MP_PUBLIC_KEY;
     if (!pubKey) return;
-
     const initBrick = async () => {
-      // @ts-expect-error MercadoPago is loaded via script tag
+      // @ts-expect-error MercadoPago loaded via script
       const mp = new window.MercadoPago(pubKey, { locale: "es-AR" });
       const bricksBuilder = mp.bricks();
-
       try {
         await bricksBuilder.create("wallet", "mp-wallet-container", {
           initialization: { preferenceId },
@@ -696,7 +757,6 @@ function CheckoutPage() {
         console.error("Error init MP brick:", e);
       }
     };
-
     initBrick();
   }, [mpReady, preferenceId, step]);
 
@@ -710,10 +770,8 @@ function CheckoutPage() {
       setError("El carrito esta vacio.");
       return;
     }
-
     setError("");
     setStep("processing");
-
     try {
       const order = await new Promise<{ id: number }>((resolve, reject) => {
         createOrder.mutate(
@@ -738,9 +796,7 @@ function CheckoutPage() {
           },
         );
       });
-
       setOrderId(order.id);
-
       const backBase = window.location.origin;
       await new Promise<void>((resolve, reject) => {
         createPreference.mutate(
@@ -784,17 +840,12 @@ function CheckoutPage() {
   return (
     <div className="max-w-2xl mx-auto">
       <div className="flex items-center gap-4 mb-8">
-        <h1
-          className="glitch-text text-3xl font-bold"
-          data-text="CHECKOUT"
-          data-testid="checkout-title"
-        >
+        <h1 className="glitch-text text-3xl font-bold" data-text="CHECKOUT">
           SECURE CHANNEL
         </h1>
         <div className="flex-1 h-px bg-border" />
       </div>
 
-      {/* ORDER SUMMARY */}
       {items.length > 0 && (
         <div className="border border-border p-4 mb-6">
           <p className="text-xs tracking-widest text-muted-foreground mb-3">ORDER SUMMARY</p>
@@ -806,13 +857,13 @@ function CheckoutPage() {
           ))}
           <div className="flex justify-between text-sm font-bold mt-2 pt-2">
             <span>TOTAL</span>
-            <span className="text-primary" data-testid="checkout-total">${Number(cart?.total ?? 0).toLocaleString()}</span>
+            <span className="text-primary">${Number(cart?.total ?? 0).toLocaleString()}</span>
           </div>
         </div>
       )}
 
       {step === "form" && (
-        <form onSubmit={handleFormSubmit} className="flex flex-col gap-4" data-testid="form-checkout">
+        <form onSubmit={handleFormSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <label className="text-xs tracking-widest text-muted-foreground">NOMBRE COMPLETO</label>
             <input
@@ -821,7 +872,6 @@ function CheckoutPage() {
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               className="bg-card border border-border p-3 text-sm font-mono focus:outline-none focus:border-primary transition-colors"
               placeholder="John Doe"
-              data-testid="input-name"
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -832,21 +882,17 @@ function CheckoutPage() {
               onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
               className="bg-card border border-border p-3 text-sm font-mono focus:outline-none focus:border-primary transition-colors"
               placeholder="you@crew.com"
-              data-testid="input-email"
             />
           </div>
-
           {error && (
-            <div className="text-destructive text-xs tracking-widest border border-destructive p-3" data-testid="status-error">
+            <div className="text-destructive text-xs tracking-widest border border-destructive p-3">
               {error}
             </div>
           )}
-
           <button
             type="submit"
             disabled={!cart?.items.length}
             className="border border-primary px-8 py-4 text-sm tracking-[0.3em] uppercase font-bold hover:bg-primary hover:text-black transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            data-testid="button-continue"
           >
             [ CONTINUE TO PAYMENT ]
           </button>
@@ -854,7 +900,7 @@ function CheckoutPage() {
       )}
 
       {step === "processing" && (
-        <div className="border border-border p-12 text-center" data-testid="status-processing">
+        <div className="border border-border p-12 text-center">
           <div className="text-muted-foreground text-xs tracking-[0.4em] animate-pulse mb-4">
             ESTABLISHING SECURE CONNECTION...
           </div>
@@ -863,7 +909,7 @@ function CheckoutPage() {
       )}
 
       {step === "payment" && (
-        <div data-testid="mp-payment-section">
+        <div>
           <div className="text-xs tracking-widest text-muted-foreground mb-4">
             MERCADOPAGO SECURE GATEWAY
           </div>
@@ -890,13 +936,9 @@ function CheckoutPage() {
 /* ─── ORDER SUCCESS ────────────────────────────────────────── */
 function OrderSuccess() {
   return (
-    <div className="text-center py-20 flex flex-col items-center gap-6" data-testid="order-success">
+    <div className="text-center py-20 flex flex-col items-center gap-6">
       <p className="text-xs tracking-[0.5em] text-muted-foreground">TRANSMISSION STATUS</p>
-      <h1
-        className="glitch-text text-4xl md:text-6xl font-bold"
-        data-text="RECEIVED"
-        data-testid="success-title"
-      >
+      <h1 className="glitch-text text-4xl md:text-6xl font-bold" data-text="RECEIVED">
         RECEIVED
       </h1>
       <p className="text-sm text-muted-foreground tracking-widest max-w-sm">
@@ -906,7 +948,6 @@ function OrderSuccess() {
       <Link
         href="/"
         className="mt-4 border border-border px-8 py-3 text-xs tracking-widest uppercase hover:border-primary transition-colors"
-        data-testid="link-home"
       >
         RETURN TO BROADCAST
       </Link>
@@ -921,7 +962,7 @@ function RouterContent() {
       <Switch>
         <Route path="/" component={Home} />
         <Route path="/shop" component={Shop} />
-        <Route path="/product/:id" component={ProductDetail} />
+        <Route path="/product/:handle" component={ProductDetail} />
         <Route path="/cart" component={CartPage} />
         <Route path="/checkout" component={CheckoutPage} />
         <Route path="/order-success" component={OrderSuccess} />
@@ -930,9 +971,7 @@ function RouterContent() {
             <div className="text-destructive text-4xl font-bold mb-4 glitch-text" data-text="404">
               404
             </div>
-            <div className="text-muted-foreground text-xs tracking-widest">
-              SIGNAL NOT FOUND
-            </div>
+            <div className="text-muted-foreground text-xs tracking-widest">SIGNAL NOT FOUND</div>
           </div>
         </Route>
       </Switch>

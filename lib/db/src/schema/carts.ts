@@ -1,7 +1,5 @@
 import { pgTable, text, serial, timestamp, integer, numeric } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
-import { productsTable } from "./products";
+import { z } from "zod";
 
 export const cartsTable = pgTable("carts", {
   id: serial("id").primaryKey(),
@@ -13,7 +11,11 @@ export const cartsTable = pgTable("carts", {
 export const cartItemsTable = pgTable("cart_items", {
   id: serial("id").primaryKey(),
   cartId: integer("cart_id").notNull().references(() => cartsTable.id, { onDelete: "cascade" }),
-  productId: integer("product_id").notNull().references(() => productsTable.id, { onDelete: "cascade" }),
+  shopifyProductId: text("shopify_product_id"),
+  shopifyVariantId: text("shopify_variant_id"),
+  shopifyHandle: text("shopify_handle"),
+  productName: text("product_name").notNull().default(""),
+  productImage: text("product_image"),
   quantity: integer("quantity").notNull().default(1),
   size: text("size"),
   color: text("color"),
@@ -21,8 +23,23 @@ export const cartItemsTable = pgTable("cart_items", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const insertCartSchema = createInsertSchema(cartsTable).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertCartItemSchema = createInsertSchema(cartItemsTable).omit({ id: true, createdAt: true });
+export const insertCartSchema = z.object({
+  sessionId: z.string(),
+});
+
+export const insertCartItemSchema = z.object({
+  cartId: z.number().int(),
+  shopifyProductId: z.string().optional(),
+  shopifyVariantId: z.string().optional(),
+  shopifyHandle: z.string().optional(),
+  productName: z.string().default(""),
+  productImage: z.string().optional(),
+  quantity: z.number().int().min(1).default(1),
+  size: z.string().optional(),
+  color: z.string().optional(),
+  price: z.string(),
+});
+
 export type InsertCart = z.infer<typeof insertCartSchema>;
 export type InsertCartItem = z.infer<typeof insertCartItemSchema>;
 export type Cart = typeof cartsTable.$inferSelect;

@@ -1,104 +1,85 @@
 import { Router, type IRouter } from "express";
-import { eq, and } from "drizzle-orm";
-import { db, cartsTable, cartItemsTable, productsTable } from "@workspace/db";
-import {
-  GetCartQueryParams,
-  AddToCartBody,
-  UpdateCartItemParams,
-  UpdateCartItemBody,
-  RemoveCartItemParams,
-} from "@workspace/api-zod";
+import { eq } from "drizzle-orm";
+import { db, cartsTable, cartItemsTable } from "@workspace/db";
+import { z } from "zod";
 
 const router: IRouter = Router();
 
-async function getCartWithItems(cartId: number) {
-  const cart = await db
-    .select()
-    .from(cartsTable)
-    .where(eq(cartsTable.id, cartId))
-    .then((rows) => rows[0]);
+const GetCartQuery = z.object({ sessionId: z.string() });
 
+const AddToCartBody = z.object({
+  sessionId: z.string(),
+  shopifyProductId: z.string().optional(),
+  shopifyVariantId: z.string().optional(),
+  shopifyHandle: z.string().optional(),
+  productName: z.string().default(""),
+  productImage: z.string().optional(),
+  quantity: z.number().int().min(1).default(1),
+  size: z.string().optional(),
+  color: z.string().optional(),
+  price: z.number(),
+});
+
+const UpdateItemBody = z.object({ quantity: z.number().int().min(1) });
+const ItemParams = z.object({ itemId: z.coerce.number().int() });
+
+async function getCartWithItems(cartId: number) {
+  const [cart] = await db.select().from(cartsTable).where(eq(cartsTable.id, cartId));
   if (!cart) return null;
 
   const items = await db
-    .select({
-      id: cartItemsTable.id,
-      productId: cartItemsTable.productId,
-      quantity: cartItemsTable.quantity,
-      size: cartItemsTable.size,
-      color: cartItemsTable.color,
-      price: cartItemsTable.price,
-      product: {
-        id: productsTable.id,
-        name: productsTable.name,
-        description: productsTable.description,
-        price: productsTable.price,
-        originalPrice: productsTable.originalPrice,
-        category: productsTable.category,
-        imageUrl: productsTable.imageUrl,
-        images: productsTable.images,
-        sizes: productsTable.sizes,
-        colors: productsTable.colors,
-        inStock: productsTable.inStock,
-        featured: productsTable.featured,
-        tags: productsTable.tags,
-        createdAt: productsTable.createdAt,
-      },
-    })
+    .select()
     .from(cartItemsTable)
-    .leftJoin(productsTable, eq(cartItemsTable.productId, productsTable.id))
     .where(eq(cartItemsTable.cartId, cartId));
 
-  const mappedItems = items.map((item) => ({
-    ...item,
+  const mapped = items.map((item) => ({
+    id: item.id,
+    cartId: item.cartId,
+    shopifyProductId: item.shopifyProductId,
+    shopifyVariantId: item.shopifyVariantId,
+    shopifyHandle: item.shopifyHandle,
+    productId: 0,
+    quantity: item.quantity,
+    size: item.size,
+    color: item.color,
     price: parseFloat(item.price),
-    product: item.product
-      ? {
-          ...item.product,
-          price: parseFloat(item.product.price),
-          originalPrice: item.product.originalPrice
-            ? parseFloat(item.product.originalPrice)
-            : null,
-        }
-      : null,
+    product: {
+      id: 0,
+      name: item.productName,
+      imageUrl: item.productImage ?? null,
+      description: null,
+      price: parseFloat(item.price),
+      originalPrice: null,
+      category: "",
+      images: [],
+      sizes: [],
+      colors: [],
+      inStock: true,
+      featured: false,
+      tags: [],
+      createdAt: item.createdAt.toISOString(),
+    },
   }));
 
-  const total = mappedItems.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0,
-  );
-  const itemCount = mappedItems.reduce((sum, item) => sum + item.quantity, 0);
+  const total = mapped.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const itemCount = mapped.reduce((sum, i) => sum + i.quantity, 0);
 
-  return {
-    id: cart.id,
-    sessionId: cart.sessionId,
-    items: mappedItems,
-    total,
-    itemCount,
-  };
+  return { id: cart.id, sessionId: cart.sessionId, items: mapped, total, itemCount };
 }
 
 router.get("/cart", async (req, res): Promise<void> => {
-  const parsed = GetCartQueryParams.safeParse(req.query);
+  const parsed = GetCartQuery.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
-  let [cart] = await db
-    .select()
-    .from(cartsTable)
-    .where(eq(cartsTable.sessionId, parsed.data.sessionId));
-
+  let [cart] = await db.select().from(cartsTable).where(eq(cartsTable.sessionId, parsed.data.sessionId));
   if (!cart) {
-    [cart] = await db
-      .insert(cartsTable)
-      .values({ sessionId: parsed.data.sessionId })
-      .returning();
+    [cart] = await db.insert(cartsTable).values({ sessionId: parsed.data.sessionId }).returning();
   }
 
-  const cartWithItems = await getCartWithItems(cart.id);
-  res.json(cartWithItems);
+  res.json(await getCartWithItems(cart.id));
 });
 
 router.post("/cart/items", async (req, res): Promise<void> => {
@@ -108,27 +89,20 @@ router.post("/cart/items", async (req, res): Promise<void> => {
     return;
   }
 
-  let [cart] = await db
-    .select()
-    .from(cartsTable)
-    .where(eq(cartsTable.sessionId, parsed.data.sessionId));
-
+  let [cart] = await db.select().from(cartsTable).where(eq(cartsTable.sessionId, parsed.data.sessionId));
   if (!cart) {
-    [cart] = await db
-      .insert(cartsTable)
-      .values({ sessionId: parsed.data.sessionId })
-      .returning();
+    [cart] = await db.insert(cartsTable).values({ sessionId: parsed.data.sessionId }).returning();
   }
 
-  const [existing] = await db
-    .select()
-    .from(cartItemsTable)
-    .where(
-      and(
-        eq(cartItemsTable.cartId, cart.id),
-        eq(cartItemsTable.productId, parsed.data.productId),
-      ),
-    );
+  const allItems = await db.select().from(cartItemsTable).where(eq(cartItemsTable.cartId, cart.id));
+
+  const existing = allItems.find(
+    (i) =>
+      i.shopifyVariantId === (parsed.data.shopifyVariantId ?? null) &&
+      i.shopifyProductId === (parsed.data.shopifyProductId ?? null) &&
+      i.size === (parsed.data.size ?? null) &&
+      i.color === (parsed.data.color ?? null),
+  );
 
   if (existing) {
     await db
@@ -138,7 +112,11 @@ router.post("/cart/items", async (req, res): Promise<void> => {
   } else {
     await db.insert(cartItemsTable).values({
       cartId: cart.id,
-      productId: parsed.data.productId,
+      shopifyProductId: parsed.data.shopifyProductId ?? null,
+      shopifyVariantId: parsed.data.shopifyVariantId ?? null,
+      shopifyHandle: parsed.data.shopifyHandle ?? null,
+      productName: parsed.data.productName,
+      productImage: parsed.data.productImage ?? null,
       quantity: parsed.data.quantity,
       size: parsed.data.size ?? null,
       color: parsed.data.color ?? null,
@@ -146,65 +124,31 @@ router.post("/cart/items", async (req, res): Promise<void> => {
     });
   }
 
-  const cartWithItems = await getCartWithItems(cart.id);
-  res.status(201).json(cartWithItems);
+  res.status(201).json(await getCartWithItems(cart.id));
 });
 
 router.patch("/cart/items/:itemId", async (req, res): Promise<void> => {
-  const params = UpdateCartItemParams.safeParse(req.params);
-  if (!params.success) {
-    res.status(400).json({ error: params.error.message });
-    return;
-  }
+  const params = ItemParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+  const body = UpdateItemBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
 
-  const body = UpdateCartItemBody.safeParse(req.body);
-  if (!body.success) {
-    res.status(400).json({ error: body.error.message });
-    return;
-  }
+  const [item] = await db.select().from(cartItemsTable).where(eq(cartItemsTable.id, params.data.itemId));
+  if (!item) { res.status(404).json({ error: "Cart item not found" }); return; }
 
-  const [item] = await db
-    .select()
-    .from(cartItemsTable)
-    .where(eq(cartItemsTable.id, params.data.itemId));
-
-  if (!item) {
-    res.status(404).json({ error: "Cart item not found" });
-    return;
-  }
-
-  await db
-    .update(cartItemsTable)
-    .set({ quantity: body.data.quantity })
-    .where(eq(cartItemsTable.id, params.data.itemId));
-
-  const cartWithItems = await getCartWithItems(item.cartId);
-  res.json(cartWithItems);
+  await db.update(cartItemsTable).set({ quantity: body.data.quantity }).where(eq(cartItemsTable.id, params.data.itemId));
+  res.json(await getCartWithItems(item.cartId));
 });
 
 router.delete("/cart/items/:itemId", async (req, res): Promise<void> => {
-  const params = RemoveCartItemParams.safeParse(req.params);
-  if (!params.success) {
-    res.status(400).json({ error: params.error.message });
-    return;
-  }
+  const params = ItemParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
 
-  const [item] = await db
-    .select()
-    .from(cartItemsTable)
-    .where(eq(cartItemsTable.id, params.data.itemId));
+  const [item] = await db.select().from(cartItemsTable).where(eq(cartItemsTable.id, params.data.itemId));
+  if (!item) { res.status(404).json({ error: "Cart item not found" }); return; }
 
-  if (!item) {
-    res.status(404).json({ error: "Cart item not found" });
-    return;
-  }
-
-  await db
-    .delete(cartItemsTable)
-    .where(eq(cartItemsTable.id, params.data.itemId));
-
-  const cartWithItems = await getCartWithItems(item.cartId);
-  res.json(cartWithItems);
+  await db.delete(cartItemsTable).where(eq(cartItemsTable.id, params.data.itemId));
+  res.json(await getCartWithItems(item.cartId));
 });
 
 export default router;
