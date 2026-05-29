@@ -83,6 +83,31 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       )}
 
+      {/* MARQUEE TICKER */}
+      <div className="relative z-10 border-b border-border bg-background overflow-hidden py-2.5 select-none">
+        <div className="marquee-track text-xs tracking-[0.3em] text-muted-foreground uppercase whitespace-nowrap">
+          {[...Array(2)].map((_, i) => (
+            <span key={i} className="flex items-center gap-0">
+              {[
+                "CREW SINCE 2020",
+                "LA PRENDA ES EL MENSAJE",
+                "PEREIRA · COLOMBIA",
+                "SHOWROOM PRIVADO",
+                "PIEZAS EXCLUSIVAS",
+                "ATENCIÓN PERSONALIZADA",
+                "NUEVAS COLECCIONES",
+                "COMUNIDAD CREW",
+              ].map((item, j) => (
+                <span key={j} className="flex items-center">
+                  <span className="px-6">{item}</span>
+                  <span className="text-border px-2">·</span>
+                </span>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* MAIN */}
       <main className="relative z-10 px-4 md:px-8 py-8 max-w-7xl mx-auto">
         {children}
