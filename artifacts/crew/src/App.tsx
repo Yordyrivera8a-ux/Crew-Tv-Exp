@@ -280,6 +280,27 @@ function Home() {
         )}
       </section>
 
+      {/* IDENTITY STRIP */}
+      <section className="flex gap-0 overflow-hidden border border-border" style={{ height: "340px" }}>
+        {[
+          { src: "/gallery-2.jpg", label: "SHOWROOM" },
+          { src: "/gallery-1.jpg", label: "COMUNIDAD" },
+          { src: "/gallery-3.jpg", label: "ESTILO" },
+        ].map(({ src, label }) => (
+          <div key={src} className="flex-1 relative overflow-hidden group cursor-pointer border-r border-border last:border-r-0">
+            <img
+              src={src}
+              alt={label}
+              className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-black/40 group-hover:bg-black/20 transition-colors duration-500" />
+            <div className="absolute bottom-3 left-3">
+              <span className="text-white text-xs tracking-[0.3em]">{label}</span>
+            </div>
+          </div>
+        ))}
+      </section>
+
       {/* COMMUNITY CTA */}
       <section className="border border-border p-12 md:p-20 text-center flex flex-col items-center gap-6">
         <p className="text-xs tracking-[0.6em] text-muted-foreground">COMUNIDAD EXCLUSIVA</p>
@@ -457,6 +478,40 @@ function ShowroomPage() {
             AGENDAR VISITA
           </a>
         </div>
+      </div>
+
+      {/* GALLERY — identidad y comunidad */}
+      <div className="flex flex-col gap-3">
+        <p className="text-xs tracking-[0.5em] text-muted-foreground">LA COMUNIDAD</p>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          <div className="col-span-1 row-span-2 relative overflow-hidden border border-border group" style={{ aspectRatio: "3/4" }}>
+            <img
+              src="/gallery-2.jpg"
+              alt="CREW Showroom interior"
+              className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-black/20 group-hover:bg-black/0 transition-colors duration-500" />
+          </div>
+          <div className="relative overflow-hidden border border-border group" style={{ aspectRatio: "4/3" }}>
+            <img
+              src="/gallery-1.jpg"
+              alt="CREW comunidad"
+              className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-black/20 group-hover:bg-black/0 transition-colors duration-500" />
+          </div>
+          <div className="relative overflow-hidden border border-border group" style={{ aspectRatio: "4/3" }}>
+            <img
+              src="/gallery-3.jpg"
+              alt="CREW estilo"
+              className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-black/20 group-hover:bg-black/0 transition-colors duration-500" />
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground tracking-widest text-right">
+          PEREIRA · COLOMBIA · SHOWROOM PRIVADO
+        </p>
       </div>
 
       {/* THE EXPERIENCE */}
