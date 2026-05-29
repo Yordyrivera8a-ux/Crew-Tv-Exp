@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useSession } from "@/hooks/use-session";
 import { useGetCart, getGetCartQueryKey } from "@workspace/api-client-react";
 
-const WA_LINK = "https://chat.whatsapp.com/XXXXXXXXXXXXXXXXX";
+const WA_LINK = "https://chat.whatsapp.com/FoiJu9ne2cQ2WuVYKPrIY1";
 
 function WhatsAppIcon() {
   return (
