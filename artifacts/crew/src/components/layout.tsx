@@ -38,13 +38,8 @@ export function Layout({ children }: { children: ReactNode }) {
 
       {/* HEADER */}
       <header className="sticky top-0 z-50 border-b border-border bg-background/98 backdrop-blur-sm px-6 py-4 flex justify-between items-center">
-        <Link
-          href="/"
-          className="glitch-text text-xl md:text-2xl font-bold tracking-[0.2em] uppercase"
-          data-text="CREW"
-          data-testid="link-logo"
-        >
-          CREW
+        <Link href="/" data-testid="link-logo" className="flex items-center">
+          <img src="/logo.jpg" alt="CREW" className="h-10 w-auto" />
         </Link>
 
         <nav className="hidden md:flex gap-8 text-xs tracking-[0.25em]" data-testid="nav-desktop">
@@ -97,7 +92,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <footer className="relative z-10 border-t border-border px-6 py-10 mt-16">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start gap-8">
           <div>
-            <div className="text-xl font-bold tracking-[0.3em] mb-2">CREW</div>
+            <img src="/logo.jpg" alt="CREW" className="h-12 w-auto mb-2" />
             <div className="text-xs text-muted-foreground tracking-widest max-w-xs leading-relaxed">
               Showroom privado. Piezas seleccionadas. Atención personalizada.
             </div>
@@ -111,7 +106,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="flex flex-col gap-2">
             <div className="text-xs tracking-widest text-muted-foreground mb-1">CONTÁCTANOS</div>
             <a href={WA_LINK} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:text-foreground tracking-widest transition-colors">WhatsApp</a>
-            <span className="text-xs text-muted-foreground tracking-widest">Medellín, Colombia</span>
+            <span className="text-xs text-muted-foreground tracking-widest">Pereira, Colombia</span>
           </div>
         </div>
         <div className="max-w-7xl mx-auto mt-8 pt-6 border-t border-border flex justify-between items-center">

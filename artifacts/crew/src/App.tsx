@@ -168,7 +168,7 @@ function Home() {
     <div className="flex flex-col gap-20">
       {/* HERO */}
       <section className="min-h-[80vh] flex flex-col items-center justify-center text-center gap-6 relative border-b border-border pb-16">
-        <p className="text-xs tracking-[0.6em] text-muted-foreground">BOGOTÁ // COLOMBIA</p>
+        <p className="text-xs tracking-[0.6em] text-muted-foreground">PEREIRA // COLOMBIA</p>
         <h1
           className="glitch-text text-6xl md:text-[9rem] font-bold tracking-tighter leading-none"
           data-text="CREW"
@@ -438,7 +438,7 @@ function ShowroomPage() {
         />
         <div className="absolute inset-0 bg-black/60" />
         <div className="relative z-10 p-10 md:p-16 flex flex-col justify-end h-full gap-4" style={{ minHeight: "520px" }}>
-          <p className="text-xs tracking-[0.6em] text-white/60">CREW // LOCAL 1 — SHOWROOM PRIVADO</p>
+          <p className="text-xs tracking-[0.6em] text-white/60">CREW // PEREIRA — SHOWROOM PRIVADO</p>
           <h1 className="text-5xl md:text-7xl font-bold text-white leading-none uppercase tracking-tight">
             SHOWROOM
           </h1>
