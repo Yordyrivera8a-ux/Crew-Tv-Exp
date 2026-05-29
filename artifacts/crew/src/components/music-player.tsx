@@ -28,10 +28,46 @@ export function MusicPlayer() {
 
   const track = TRACKS[trackIdx];
 
+  // Autoplay on mount: try immediately, fallback to first user interaction
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     audio.volume = volume;
+
+    const tryPlay = () => {
+      audio.play()
+        .then(() => setPlaying(true))
+        .catch(() => {
+          // Browser blocked autoplay — start on first interaction
+          const unlock = () => {
+            audio.play()
+              .then(() => {
+                setPlaying(true);
+                cleanup();
+              })
+              .catch(() => {});
+          };
+          const cleanup = () => {
+            document.removeEventListener("click", unlock);
+            document.removeEventListener("keydown", unlock);
+            document.removeEventListener("touchstart", unlock);
+            document.removeEventListener("scroll", unlock);
+          };
+          document.addEventListener("click", unlock, { once: true });
+          document.addEventListener("keydown", unlock, { once: true });
+          document.addEventListener("touchstart", unlock, { once: true });
+          document.addEventListener("scroll", unlock, { once: true });
+        });
+    };
+
+    tryPlay();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Track changes while playing
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
     if (playing) {
       audio.play().catch(() => setPlaying(false));
     } else {
