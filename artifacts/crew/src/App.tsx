@@ -166,6 +166,33 @@ function Home() {
 
   return (
     <div className="flex flex-col gap-20">
+      {/* ANNOUNCE BANNER */}
+      <section className="announce-banner py-10 md:py-16 flex flex-col md:flex-row items-center justify-between gap-6 px-4 md:px-0">
+        <div className="flex flex-col gap-2">
+          <p className="text-xs tracking-[0.5em] text-muted-foreground">AHORA DISPONIBLE</p>
+          <h2 className="text-3xl md:text-5xl font-bold uppercase leading-none tracking-tighter">
+            Nueva colección<br />
+            <span className="text-muted-foreground">Primavera '25</span>
+          </h2>
+        </div>
+        <div className="flex flex-col items-center md:items-end gap-4">
+          <div className="text-xs text-muted-foreground tracking-widest leading-relaxed text-center md:text-right max-w-xs">
+            Piezas únicas de marcas internacionales.<br />Solo en el showroom de Pereira.
+          </div>
+          <Link
+            href="/shop"
+            className="bg-foreground text-background px-10 py-3 text-xs tracking-[0.4em] uppercase font-bold hover:bg-muted-foreground transition-colors whitespace-nowrap"
+          >
+            VER PIEZAS
+          </Link>
+        </div>
+        {/* decorative vertical text */}
+        <div className="hidden md:block absolute right-8 top-1/2 -translate-y-1/2 text-border text-xs tracking-[0.5em] uppercase"
+          style={{ writingMode: "vertical-rl", letterSpacing: "0.4em" }}>
+          CREW // 2025
+        </div>
+      </section>
+
       {/* HERO */}
       <section className="min-h-[80vh] flex flex-col items-center justify-center text-center gap-6 relative border-b border-border pb-16">
         <p className="text-xs tracking-[0.6em] text-muted-foreground">PEREIRA // COLOMBIA</p>

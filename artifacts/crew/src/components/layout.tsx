@@ -2,6 +2,7 @@ import { ReactNode, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useSession } from "@/hooks/use-session";
 import { useGetCart, getGetCartQueryKey } from "@workspace/api-client-react";
+import { MusicPlayer } from "@/components/music-player";
 
 const WA_LINK = "https://chat.whatsapp.com/FoiJu9ne2cQ2WuVYKPrIY1";
 
@@ -138,6 +139,9 @@ export function Layout({ children }: { children: ReactNode }) {
           <span className="text-xs text-muted-foreground tracking-widest">© 2025 CREW — Todos los derechos reservados</span>
         </div>
       </footer>
+
+      {/* MUSIC PLAYER */}
+      <MusicPlayer />
 
       {/* WHATSAPP FLOAT */}
       <a

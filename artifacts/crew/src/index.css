@@ -283,6 +283,80 @@ button, .btn {
   box-shadow: 0 8px 32px rgba(255,255,255,0.06);
 }
 
+/* ─── MUSIC PLAYER ───────────────────────────────── */
+.music-player-float {
+  position: fixed;
+  bottom: 2rem;
+  left: 2rem;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.music-player-panel {
+  background: #000;
+  border: 1px solid rgba(255,255,255,0.18);
+  padding: 1rem;
+  width: 220px;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.8);
+}
+
+.music-pill {
+  background: #000;
+  border: 1px solid rgba(255,255,255,0.22);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.85rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.15em;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  white-space: nowrap;
+}
+.music-pill:hover {
+  border-color: #fff;
+  background: rgba(255,255,255,0.06);
+}
+
+/* ANIMATED BARS */
+.music-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.music-bars span {
+  display: block;
+  width: 2px;
+  background: #fff;
+  border-radius: 1px;
+  height: 4px;
+  transition: height 0.2s;
+}
+.music-bars.active span:nth-child(1) { animation: bar1 0.8s ease-in-out infinite alternate; }
+.music-bars.active span:nth-child(2) { animation: bar2 0.6s ease-in-out infinite alternate; }
+.music-bars.active span:nth-child(3) { animation: bar3 0.9s ease-in-out infinite alternate; }
+.music-bars.active span:nth-child(4) { animation: bar4 0.7s ease-in-out infinite alternate; }
+
+@keyframes bar1 { from { height: 3px; } to { height: 12px; } }
+@keyframes bar2 { from { height: 7px; } to { height: 4px; } }
+@keyframes bar3 { from { height: 4px; } to { height: 11px; } }
+@keyframes bar4 { from { height: 9px; } to { height: 3px; } }
+
+/* ─── ANNOUNCE BANNER ─────────────────────────────── */
+.announce-banner {
+  position: relative;
+  overflow: hidden;
+  border-top: 1px solid rgba(255,255,255,0.1);
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
 /* ─── WHATSAPP FLOAT ──────────────────────────────── */
 .wa-float {
   position: fixed;
