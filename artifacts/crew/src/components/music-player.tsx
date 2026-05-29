@@ -1,114 +1,161 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+
+declare global {
+  interface Window {
+    YT: {
+      Player: new (id: string, config: object) => YTPlayer;
+      PlayerState: { PLAYING: number; PAUSED: number; ENDED: number };
+    };
+    onYouTubeIframeAPIReady: () => void;
+  }
+}
+
+interface YTPlayer {
+  playVideo(): void;
+  pauseVideo(): void;
+  unMute(): void;
+  mute(): void;
+  isMuted(): boolean;
+  setVolume(vol: number): void;
+  loadVideoById(id: string): void;
+  destroy(): void;
+}
 
 const TRACKS = [
-  {
-    title: "STREET LIFE",
-    artist: "CREW RADIO",
-    src: "https://assets.mixkit.co/music/preview/mixkit-hip-hop-02-614.mp3",
-  },
-  {
-    title: "UNDERGROUND",
-    artist: "CREW RADIO",
-    src: "https://assets.mixkit.co/music/preview/mixkit-street-life-hip-hop-452.mp3",
-  },
-  {
-    title: "LATE NIGHT",
-    artist: "CREW RADIO",
-    src: "https://assets.mixkit.co/music/preview/mixkit-lo-fi-chill-hip-hop-408.mp3",
-  },
+  { title: "SHE'S A 10 BUT", artist: "ARTAN", videoId: "uBLIgvMRHg8" },
+  { title: "NO WAY", artist: "ARTAN", videoId: "bfsACtafS0g" },
 ];
 
 export function MusicPlayer() {
-  const [playing, setPlaying] = useState(false);
   const [trackIdx, setTrackIdx] = useState(0);
-  const [progress, setProgress] = useState(0);
-  const [volume, setVolume] = useState(0.55);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(true);
   const [expanded, setExpanded] = useState(false);
-  const audioRef = useRef<HTMLAudioElement>(null);
+  const [ready, setReady] = useState(false);
+  const playerRef = useRef<YTPlayer | null>(null);
+  const trackIdxRef = useRef(trackIdx);
+  trackIdxRef.current = trackIdx;
+
+  useEffect(() => {
+    const initPlayer = () => {
+      playerRef.current = new window.YT.Player("yt-player-container", {
+        height: "1",
+        width: "1",
+        videoId: TRACKS[0].videoId,
+        playerVars: {
+          autoplay: 1,
+          controls: 0,
+          loop: 0,
+          mute: 1,
+          playsinline: 1,
+          disablekb: 1,
+          fs: 0,
+          modestbranding: 1,
+          rel: 0,
+          iv_load_policy: 3,
+        },
+        events: {
+          onReady: (event: { target: YTPlayer }) => {
+            event.target.setVolume(70);
+            event.target.playVideo();
+            setReady(true);
+            setPlaying(true);
+            setMuted(true);
+          },
+          onStateChange: (event: { data: number }) => {
+            if (event.data === window.YT.PlayerState.PLAYING) {
+              setPlaying(true);
+            } else if (event.data === window.YT.PlayerState.PAUSED) {
+              setPlaying(false);
+            } else if (event.data === window.YT.PlayerState.ENDED) {
+              const next = (trackIdxRef.current + 1) % TRACKS.length;
+              setTrackIdx(next);
+              playerRef.current?.loadVideoById(TRACKS[next].videoId);
+            }
+          },
+        },
+      });
+    };
+
+    if (window.YT?.Player) {
+      initPlayer();
+    } else {
+      const existing = document.getElementById("yt-api-script");
+      if (!existing) {
+        const script = document.createElement("script");
+        script.id = "yt-api-script";
+        script.src = "https://www.youtube.com/iframe_api";
+        document.head.appendChild(script);
+      }
+      window.onYouTubeIframeAPIReady = initPlayer;
+    }
+
+    return () => {
+      playerRef.current?.destroy();
+    };
+  }, []);
+
+  const toggleMute = () => {
+    if (!playerRef.current) return;
+    if (muted) {
+      playerRef.current.unMute();
+      playerRef.current.setVolume(70);
+      setMuted(false);
+    } else {
+      playerRef.current.mute();
+      setMuted(true);
+    }
+  };
+
+  const togglePlay = () => {
+    if (!playerRef.current) return;
+    if (playing) {
+      playerRef.current.pauseVideo();
+    } else {
+      playerRef.current.playVideo();
+    }
+  };
+
+  const skipTrack = (dir: 1 | -1) => {
+    const next = (trackIdx + dir + TRACKS.length) % TRACKS.length;
+    setTrackIdx(next);
+    playerRef.current?.loadVideoById(TRACKS[next].videoId);
+    setPlaying(true);
+  };
 
   const track = TRACKS[trackIdx];
 
-  // Autoplay on mount: try immediately, fallback to first user interaction
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.volume = volume;
-
-    const tryPlay = () => {
-      audio.play()
-        .then(() => setPlaying(true))
-        .catch(() => {
-          // Browser blocked autoplay — start on first interaction
-          const unlock = () => {
-            audio.play()
-              .then(() => {
-                setPlaying(true);
-                cleanup();
-              })
-              .catch(() => {});
-          };
-          const cleanup = () => {
-            document.removeEventListener("click", unlock);
-            document.removeEventListener("keydown", unlock);
-            document.removeEventListener("touchstart", unlock);
-            document.removeEventListener("scroll", unlock);
-          };
-          document.addEventListener("click", unlock, { once: true });
-          document.addEventListener("keydown", unlock, { once: true });
-          document.addEventListener("touchstart", unlock, { once: true });
-          document.addEventListener("scroll", unlock, { once: true });
-        });
-    };
-
-    tryPlay();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Track changes while playing
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (playing) {
-      audio.play().catch(() => setPlaying(false));
-    } else {
-      audio.pause();
-    }
-  }, [playing, trackIdx]);
-
-  useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = volume;
-  }, [volume]);
-
-  const handleTimeUpdate = () => {
-    const audio = audioRef.current;
-    if (!audio || !audio.duration) return;
-    setProgress((audio.currentTime / audio.duration) * 100);
-  };
-
-  const handleEnded = () => {
-    const next = (trackIdx + 1) % TRACKS.length;
-    setTrackIdx(next);
-  };
-
-  const skipNext = () => {
-    setTrackIdx((i) => (i + 1) % TRACKS.length);
-    setPlaying(true);
-  };
-
-  const skipPrev = () => {
-    setTrackIdx((i) => (i - 1 + TRACKS.length) % TRACKS.length);
-    setPlaying(true);
-  };
-
   return (
     <>
-      <audio
-        ref={audioRef}
-        src={track.src}
-        onTimeUpdate={handleTimeUpdate}
-        onEnded={handleEnded}
-        preload="none"
-      />
+      {/* Hidden YouTube iframe */}
+      <div
+        style={{
+          position: "fixed",
+          top: "-2px",
+          left: "-2px",
+          width: "1px",
+          height: "1px",
+          overflow: "hidden",
+          opacity: 0,
+          pointerEvents: "none",
+        }}
+      >
+        <div id="yt-player-container" />
+      </div>
+
+      {/* UNMUTE PROMPT — shown prominently while muted */}
+      {ready && muted && (
+        <button
+          onClick={toggleMute}
+          className="music-unmute-banner"
+        >
+          <span className="music-bars active">
+            <span /><span /><span /><span />
+          </span>
+          <span>ARTAN SONANDO — TOCA PARA ACTIVAR</span>
+          <span style={{ opacity: 0.5, fontSize: "0.55rem" }}>▶ UNMUTE</span>
+        </button>
+      )}
 
       <div className="music-player-float">
         {/* EXPANDED PANEL */}
@@ -124,58 +171,29 @@ export function MusicPlayer() {
               </button>
             </div>
 
-            {/* TRACK INFO */}
-            <div className="mb-3">
+            <div className="mb-4">
               <div className="text-xs font-bold tracking-widest truncate">{track.title}</div>
               <div className="text-xs text-muted-foreground tracking-widest">{track.artist}</div>
-            </div>
-
-            {/* PROGRESS BAR */}
-            <div className="relative h-px bg-border mb-4 cursor-pointer"
-              onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const pct = (e.clientX - rect.left) / rect.width;
-                if (audioRef.current) audioRef.current.currentTime = pct * audioRef.current.duration;
-              }}
-            >
-              <div
-                className="absolute top-0 left-0 h-full bg-foreground transition-all duration-150"
-                style={{ width: `${progress}%` }}
-              />
-              <div
-                className="absolute top-1/2 -translate-y-1/2 w-2 h-2 bg-foreground border border-background"
-                style={{ left: `calc(${progress}% - 4px)` }}
-              />
             </div>
 
             {/* CONTROLS */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <button onClick={skipPrev} className="text-muted-foreground hover:text-foreground text-xs transition-colors">
-                  ⏮
-                </button>
+                <button onClick={() => skipTrack(-1)} className="text-muted-foreground hover:text-foreground text-xs transition-colors">⏮</button>
                 <button
-                  onClick={() => setPlaying((p) => !p)}
+                  onClick={togglePlay}
                   className="w-8 h-8 border border-foreground flex items-center justify-center hover:bg-foreground hover:text-background transition-colors text-xs"
                 >
                   {playing ? "⏸" : "▶"}
                 </button>
-                <button onClick={skipNext} className="text-muted-foreground hover:text-foreground text-xs transition-colors">
-                  ⏭
-                </button>
+                <button onClick={() => skipTrack(1)} className="text-muted-foreground hover:text-foreground text-xs transition-colors">⏭</button>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-muted-foreground text-xs">🔈</span>
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  value={volume}
-                  onChange={(e) => setVolume(parseFloat(e.target.value))}
-                  className="w-16 accent-white cursor-pointer"
-                />
-              </div>
+              <button
+                onClick={toggleMute}
+                className="text-xs tracking-widest text-muted-foreground hover:text-foreground transition-colors"
+              >
+                {muted ? "🔇 MUTE" : "🔊 ON"}
+              </button>
             </div>
 
             {/* TRACK LIST */}
@@ -183,7 +201,7 @@ export function MusicPlayer() {
               {TRACKS.map((t, i) => (
                 <button
                   key={i}
-                  onClick={() => { setTrackIdx(i); setPlaying(true); }}
+                  onClick={() => { setTrackIdx(i); playerRef.current?.loadVideoById(t.videoId); setPlaying(true); }}
                   className={`text-left text-xs tracking-widest py-1 transition-colors ${
                     i === trackIdx ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                   }`}
@@ -197,14 +215,10 @@ export function MusicPlayer() {
 
         {/* PILL BUTTON */}
         <button
-          onClick={() => {
-            if (!expanded) setExpanded(true);
-            else setPlaying((p) => !p);
-          }}
+          onClick={() => setExpanded((e) => !e)}
           className="music-pill"
-          title="CREW RADIO"
         >
-          <span className={`music-bars ${playing ? "active" : ""}`}>
+          <span className={`music-bars ${playing && !muted ? "active" : ""}`}>
             <span /><span /><span /><span />
           </span>
           <span className="text-xs tracking-[0.2em] uppercase leading-none">

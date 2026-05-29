@@ -349,6 +349,33 @@ button, .btn {
 @keyframes bar3 { from { height: 4px; } to { height: 11px; } }
 @keyframes bar4 { from { height: 9px; } to { height: 3px; } }
 
+/* ─── UNMUTE PROMPT ──────────────────────────────── */
+.music-unmute-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1100;
+  background: #fff;
+  color: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.6rem 1.5rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border: none;
+  width: 100%;
+  transition: background 0.2s;
+}
+.music-unmute-banner:hover {
+  background: #e5e5e5;
+}
+
 /* ─── ANNOUNCE BANNER ─────────────────────────────── */
 .announce-banner {
   position: relative;
