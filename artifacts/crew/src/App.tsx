@@ -167,29 +167,48 @@ function Home() {
   return (
     <div className="flex flex-col gap-20">
       {/* ANNOUNCE BANNER */}
-      <section className="announce-banner py-10 md:py-16 flex flex-col md:flex-row items-center justify-between gap-6 px-4 md:px-0">
-        <div className="flex flex-col gap-2">
-          <p className="text-xs tracking-[0.5em] text-muted-foreground">AHORA DISPONIBLE</p>
-          <h2 className="text-3xl md:text-5xl font-bold uppercase leading-none tracking-tighter">
-            Nueva colección<br />
-            <span className="text-muted-foreground">Primavera '25</span>
-          </h2>
-        </div>
-        <div className="flex flex-col items-center md:items-end gap-4">
-          <div className="text-xs text-muted-foreground tracking-widest leading-relaxed text-center md:text-right max-w-xs">
-            Piezas únicas de marcas internacionales.<br />Solo en el showroom de Pereira.
+      <section className="announce-banner relative overflow-hidden">
+        {/* Background texture lines */}
+        <div className="absolute inset-0 pointer-events-none" style={{
+          backgroundImage: "repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 60px)",
+        }} />
+
+        <div className="relative flex flex-col md:flex-row items-stretch min-h-[220px]">
+          {/* LEFT — big statement */}
+          <div className="flex-1 flex flex-col justify-center px-8 md:px-12 py-10 border-r border-border">
+            <p className="text-xs tracking-[0.6em] text-muted-foreground mb-3">PEREIRA · COLOMBIA · 2025</p>
+            <h2 className="text-4xl md:text-6xl font-black uppercase leading-[0.9] tracking-tighter">
+              La prenda<br />es el<br />
+              <span style={{ WebkitTextStroke: "1px white", color: "transparent" }}>mensaje.</span>
+            </h2>
           </div>
-          <Link
-            href="/shop"
-            className="bg-foreground text-background px-10 py-3 text-xs tracking-[0.4em] uppercase font-bold hover:bg-muted-foreground transition-colors whitespace-nowrap"
-          >
-            VER PIEZAS
-          </Link>
-        </div>
-        {/* decorative vertical text */}
-        <div className="hidden md:block absolute right-8 top-1/2 -translate-y-1/2 text-border text-xs tracking-[0.5em] uppercase"
-          style={{ writingMode: "vertical-rl", letterSpacing: "0.4em" }}>
-          CREW // 2025
+
+          {/* CENTER — divider stat */}
+          <div className="hidden md:flex flex-col items-center justify-center px-10 gap-2 border-r border-border">
+            <span className="text-5xl font-black">118</span>
+            <span className="text-xs tracking-[0.4em] text-muted-foreground text-center">PIEZAS<br />DISPONIBLES</span>
+          </div>
+
+          {/* RIGHT — CTA */}
+          <div className="flex flex-col justify-center items-start px-8 md:px-12 py-10 gap-6">
+            <p className="text-xs text-muted-foreground tracking-widest leading-relaxed max-w-[200px]">
+              Marcas internacionales.<br />Streetwear premium.<br />Solo en el showroom.
+            </p>
+            <div className="flex flex-col gap-3">
+              <Link
+                href="/shop"
+                className="bg-foreground text-background px-8 py-3 text-xs tracking-[0.4em] uppercase font-bold hover:bg-muted-foreground transition-colors whitespace-nowrap"
+              >
+                VER CATÁLOGO
+              </Link>
+              <Link
+                href="/showroom"
+                className="border border-border text-foreground px-8 py-3 text-xs tracking-[0.4em] uppercase font-bold hover:border-foreground transition-colors whitespace-nowrap text-center"
+              >
+                SHOWROOM
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 
