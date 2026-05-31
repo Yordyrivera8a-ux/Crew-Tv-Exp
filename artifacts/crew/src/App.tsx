@@ -1,5 +1,11 @@
 import { useState, useEffect } from "react";
-import { Switch, Route, Router as WouterRouter, Link, useLocation } from "wouter";
+import { Switch, Route, Router as WouterRouter, Link, useLocation, Redirect } from "wouter";
+import { useAdminAuth } from "@/hooks/use-admin-auth";
+import { AdminLogin } from "@/pages/admin/login";
+import { AdminDashboard } from "@/pages/admin/dashboard";
+import { AdminProducts } from "@/pages/admin/products";
+import { AdminProductForm } from "@/pages/admin/product-form";
+import { AdminOrders } from "@/pages/admin/orders";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -1240,40 +1246,66 @@ function OrderSuccess() {
 }
 
 /* ─── APP ───────────────────────────────────────────────────── */
+function AdminGuard({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, loading } = useAdminAuth();
+  if (loading) return <div className="min-h-screen bg-black" />;
+  if (!isAuthenticated) return <Redirect to="/admin/login" />;
+  return <>{children}</>;
+}
+
 function RouterContent() {
   return (
-    <Layout>
-      <Switch>
-        <Route path="/" component={Home} />
-        <Route path="/shop" component={Shop} />
-        <Route path="/showroom" component={ShowroomPage} />
-        <Route path="/product/:handle" component={ProductDetail} />
-        <Route path="/cart" component={CartPage} />
-        <Route path="/checkout" component={CheckoutPage} />
-        <Route path="/order-success" component={OrderSuccess} />
-        <Route>
-          <div className="text-center py-20">
-            <div className="text-4xl font-bold mb-4 glitch-text" data-text="404">
-              404
-            </div>
-            <div className="text-muted-foreground text-xs tracking-widest">
-              PÁGINA NO ENCONTRADA
-            </div>
-            <Link
-              href="/"
-              className="mt-6 inline-block text-xs tracking-widest text-muted-foreground hover:text-foreground transition-colors"
-            >
-              VOLVER AL INICIO &rsaquo;
-            </Link>
-          </div>
-        </Route>
-      </Switch>
-    </Layout>
+    <Switch>
+      {/* ADMIN ROUTES — own layout, no public wrapper */}
+      <Route path="/admin/login" component={AdminLogin} />
+      <Route path="/admin/products/new">
+        <AdminGuard><AdminProductForm /></AdminGuard>
+      </Route>
+      <Route path="/admin/products/:id">
+        <AdminGuard><AdminProductForm /></AdminGuard>
+      </Route>
+      <Route path="/admin/products">
+        <AdminGuard><AdminProducts /></AdminGuard>
+      </Route>
+      <Route path="/admin/orders">
+        <AdminGuard><AdminOrders /></AdminGuard>
+      </Route>
+      <Route path="/admin">
+        <AdminGuard><AdminDashboard /></AdminGuard>
+      </Route>
+
+      {/* PUBLIC STORE */}
+      <Route>
+        <Layout>
+          <Switch>
+            <Route path="/" component={Home} />
+            <Route path="/shop" component={Shop} />
+            <Route path="/showroom" component={ShowroomPage} />
+            <Route path="/product/:handle" component={ProductDetail} />
+            <Route path="/cart" component={CartPage} />
+            <Route path="/checkout" component={CheckoutPage} />
+            <Route path="/order-success" component={OrderSuccess} />
+            <Route>
+              <div className="text-center py-20">
+                <div className="text-4xl font-bold mb-4 glitch-text" data-text="404">404</div>
+                <div className="text-muted-foreground text-xs tracking-widest">PÁGINA NO ENCONTRADA</div>
+                <Link href="/" className="mt-6 inline-block text-xs tracking-widest text-muted-foreground hover:text-foreground transition-colors">
+                  VOLVER AL INICIO &rsaquo;
+                </Link>
+              </div>
+            </Route>
+          </Switch>
+        </Layout>
+      </Route>
+    </Switch>
   );
 }
 
 function App() {
-  const [booting, setBooting] = useState(() => !sessionStorage.getItem("crew_booted"));
+  const isAdmin = window.location.pathname.includes("/admin");
+  const [booting, setBooting] = useState(
+    () => !isAdmin && !sessionStorage.getItem("crew_booted")
+  );
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>

@@ -5,6 +5,7 @@ import cartsRouter from "./carts";
 import ordersRouter from "./orders";
 import paymentsRouter from "./payments";
 import shopifyRouter from "./shopify";
+import adminRouter from "./admin";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(productsRouter);
 router.use(cartsRouter);
 router.use(ordersRouter);
 router.use(paymentsRouter);
+router.use(adminRouter);
 
 export default router;
