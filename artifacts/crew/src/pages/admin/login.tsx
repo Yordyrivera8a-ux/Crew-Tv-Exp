@@ -1,16 +1,16 @@
-import { useState, FormEvent } from "react";
+import { useRef, useState, FormEvent } from "react";
 import { useLocation } from "wouter";
-import { useAdminAuth } from "@/hooks/use-admin-auth";
+
+const TOKEN_KEY = "crew_admin_token";
 
 export function AdminLogin() {
-  const { login, isAuthenticated } = useAdminAuth();
   const [, navigate] = useLocation();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  if (isAuthenticated) {
+  if (localStorage.getItem(TOKEN_KEY)) {
     navigate("/admin");
     return null;
   }
@@ -20,7 +20,17 @@ export function AdminLogin() {
     setError("");
     setLoading(true);
     try {
-      await login(username, password);
+      const r = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: usernameRef.current?.value ?? "",
+          password: passwordRef.current?.value ?? "",
+        }),
+      });
+      if (!r.ok) throw new Error();
+      const d = await r.json() as { token: string };
+      localStorage.setItem(TOKEN_KEY, d.token);
       navigate("/admin");
     } catch {
       setError("Usuario o contraseña incorrectos.");
@@ -34,8 +44,7 @@ export function AdminLogin() {
       className="min-h-screen bg-black flex items-center justify-center"
       style={{ fontFamily: "'Space Mono', monospace" }}
     >
-      <div className="w-full max-w-sm">
-        {/* Logo */}
+      <div className="w-full max-w-sm px-6">
         <div className="flex justify-center mb-8">
           <img src="/logo.jpg" alt="Crew" className="w-16 h-16 object-cover" />
         </div>
@@ -45,31 +54,34 @@ export function AdminLogin() {
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1.5">
             <label className="text-xs tracking-widest text-white/40">USUARIO</label>
             <input
+              ref={usernameRef}
               type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
+              name="username"
               autoComplete="username"
-              className="bg-transparent border border-white/20 text-white text-xs tracking-widest px-4 py-3 focus:border-white outline-none transition-colors"
+              defaultValue=""
+              required
+              className="bg-transparent border border-white/20 text-white text-sm px-4 py-3 focus:border-white outline-none transition-colors"
             />
           </div>
-          <div className="flex flex-col gap-1">
+
+          <div className="flex flex-col gap-1.5">
             <label className="text-xs tracking-widest text-white/40">CONTRASEÑA</label>
             <input
+              ref={passwordRef}
               type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
+              name="password"
               autoComplete="current-password"
-              className="bg-transparent border border-white/20 text-white text-xs tracking-widest px-4 py-3 focus:border-white outline-none transition-colors"
+              defaultValue=""
+              required
+              className="bg-transparent border border-white/20 text-white text-sm px-4 py-3 focus:border-white outline-none transition-colors"
             />
           </div>
 
           {error && (
-            <p className="text-xs tracking-widest text-red-400">{error}</p>
+            <p className="text-xs tracking-widest text-red-400 mt-1">{error}</p>
           )}
 
           <button
