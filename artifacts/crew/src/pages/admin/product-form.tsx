@@ -1,4 +1,4 @@
-import { useState, useEffect, FormEvent } from "react";
+import { useState, useEffect, FormEvent, useRef } from "react";
 import { useLocation, useParams } from "wouter";
 import { AdminLayout } from "@/components/admin-layout";
 import { adminFetch } from "@/hooks/use-admin-auth";
@@ -42,6 +42,32 @@ export function AdminProductForm() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!isNew);
   const [error, setError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+      const token = localStorage.getItem("crew_admin_token");
+      const r = await fetch("/api/admin/upload", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      if (!r.ok) throw new Error("Upload failed");
+      const d = await r.json() as { url: string };
+      set("imageUrl", d.url);
+    } catch {
+      setError("Error al subir la imagen. Intentá de nuevo.");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   useEffect(() => {
     if (isNew) return;
@@ -191,21 +217,63 @@ export function AdminProductForm() {
           </Field>
 
           {/* Imagen principal */}
-          <Field label="URL IMAGEN PRINCIPAL">
+          <Field label="IMAGEN PRINCIPAL">
+            {/* Hidden file input */}
             <input
-              className={inputClass}
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleImageUpload}
+            />
+
+            {/* Upload area */}
+            <div
+              className="border border-dashed border-white/30 hover:border-white/60 transition-colors cursor-pointer flex flex-col items-center justify-center gap-3 py-8 relative"
+              onClick={() => fileInputRef.current?.click()}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const file = e.dataTransfer.files[0];
+                if (!file) return;
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                if (fileInputRef.current) {
+                  fileInputRef.current.files = dt.files;
+                  fileInputRef.current.dispatchEvent(new Event("change", { bubbles: true }));
+                }
+              }}
+            >
+              {uploading ? (
+                <p className="text-xs tracking-widest text-white/40 animate-pulse">SUBIENDO...</p>
+              ) : form.imageUrl ? (
+                <>
+                  <img
+                    src={form.imageUrl}
+                    alt="preview"
+                    className="w-28 h-28 object-cover"
+                    onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                  />
+                  <p className="text-xs tracking-widest text-white/40">CLIC PARA CAMBIAR</p>
+                </>
+              ) : (
+                <>
+                  <span className="text-3xl text-white/20">↑</span>
+                  <p className="text-xs tracking-widest text-white/40 text-center">
+                    ARRASTRÁ O TOCÁ PARA SUBIR<br />
+                    <span className="text-white/20">JPG · PNG · WEBP · GIF</span>
+                  </p>
+                </>
+              )}
+            </div>
+
+            {/* Manual URL fallback */}
+            <input
+              className={`${inputClass} mt-2`}
               value={form.imageUrl}
               onChange={(e) => set("imageUrl", e.target.value)}
-              placeholder="https://..."
+              placeholder="O pegá una URL directamente..."
             />
-            {form.imageUrl && (
-              <img
-                src={form.imageUrl}
-                alt="preview"
-                className="w-20 h-20 object-cover border border-white/10 mt-1"
-                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-              />
-            )}
           </Field>
 
           {/* Tallas */}
