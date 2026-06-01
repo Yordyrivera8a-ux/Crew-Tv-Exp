@@ -1,19 +1,12 @@
 import { useRef, useState, FormEvent } from "react";
-import { useLocation } from "wouter";
 
 const TOKEN_KEY = "crew_admin_token";
 
 export function AdminLogin() {
-  const [, navigate] = useLocation();
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
-  if (localStorage.getItem(TOKEN_KEY)) {
-    navigate("/admin");
-    return null;
-  }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -31,10 +24,9 @@ export function AdminLogin() {
       if (!r.ok) throw new Error();
       const d = await r.json() as { token: string };
       localStorage.setItem(TOKEN_KEY, d.token);
-      navigate("/admin");
+      window.location.href = "/admin";
     } catch {
       setError("Usuario o contraseña incorrectos.");
-    } finally {
       setLoading(false);
     }
   };
@@ -61,7 +53,6 @@ export function AdminLogin() {
               type="text"
               name="username"
               autoComplete="username"
-              defaultValue=""
               required
               className="bg-transparent border border-white/20 text-white text-sm px-4 py-3 focus:border-white outline-none transition-colors"
             />
@@ -74,7 +65,6 @@ export function AdminLogin() {
               type="password"
               name="password"
               autoComplete="current-password"
-              defaultValue=""
               required
               className="bg-transparent border border-white/20 text-white text-sm px-4 py-3 focus:border-white outline-none transition-colors"
             />

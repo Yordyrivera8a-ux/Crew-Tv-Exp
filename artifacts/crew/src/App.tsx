@@ -1257,7 +1257,7 @@ function RouterContent() {
   return (
     <Switch>
       {/* ADMIN ROUTES — own layout, no public wrapper */}
-      <Route path="/admin/login" component={AdminLogin} />
+      {/* /admin/login is handled directly in App, outside this router tree */}
       <Route path="/admin/products/new">
         <AdminGuard><AdminProductForm /></AdminGuard>
       </Route>
@@ -1302,14 +1302,27 @@ function RouterContent() {
 }
 
 function App() {
-  const isAdmin = window.location.pathname.includes("/admin");
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const rawPath = window.location.pathname;
+  const path = base ? rawPath.replace(base, "") || "/" : rawPath;
+  const isLogin = path === "/admin/login" || path === "/admin/login/";
+  const isAdmin = path.startsWith("/admin");
+
+  // useState must be called unconditionally (Rules of Hooks)
   const [booting, setBooting] = useState(
     () => !isAdmin && !sessionStorage.getItem("crew_booted")
   );
+
+  // Render login completely isolated — no router, no context, no shared state.
+  // This prevents any re-render from the component tree causing input focus loss.
+  if (isLogin) {
+    return <AdminLogin />;
+  }
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+        <WouterRouter base={base}>
           {booting && (
             <BootScreen
               onDone={() => {
