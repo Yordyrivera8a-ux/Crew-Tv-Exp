@@ -29,6 +29,7 @@ import {
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const WA_LINK = "https://chat.whatsapp.com/FoiJu9ne2cQ2WuVYKPrIY1";
+const WA_SALES = "573206610841";
 const SIZES = ["S", "M", "L", "XL", "XXL"];
 
 const queryClient = new QueryClient({
@@ -64,6 +65,34 @@ function useProductByHandle(handle: string) {
     enabled: !!handle,
     staleTime: 60000,
   });
+}
+
+function useProductById(id: string) {
+  return useQuery<Product>({
+    queryKey: ["product-id", id],
+    queryFn: async () => {
+      const res = await fetch(`${BASE}/api/products/${id}`);
+      if (!res.ok) throw new Error("Not found");
+      return res.json();
+    },
+    enabled: !!id,
+    staleTime: 60000,
+  });
+}
+
+function ProductDetailById({ params }: { params: { id: string } }) {
+  const { data, isLoading, isError } = useProductById(params.id);
+  if (isLoading) return (
+    <div className="flex items-center justify-center h-64">
+      <div className="text-muted-foreground animate-pulse tracking-widest text-xs">CARGANDO...</div>
+    </div>
+  );
+  if (isError || !data) return (
+    <div className="text-center py-20">
+      <div className="text-muted-foreground tracking-widest text-xs">PIEZA NO ENCONTRADA</div>
+    </div>
+  );
+  return <ProductDetailView product={data} />;
 }
 
 /* ─── BOOT SCREEN ─────────────────────────────────────────── */
@@ -747,31 +776,28 @@ function ShowroomPage() {
 }
 
 /* ─── PRODUCT DETAIL ───────────────────────────────────────── */
-function ProductDetail({ params }: { params: { handle: string } }) {
-  const { data: product, isLoading } = useProductByHandle(params.handle);
+/* helper — genera el link directo de WhatsApp con mensaje pre-armado */
+function buildWaOrderLink(msg: string) {
+  return `https://wa.me/${WA_SALES}?text=${encodeURIComponent(msg)}`;
+}
+
+function WaIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+    </svg>
+  );
+}
+
+function ProductDetailView({ product }: { product: Product }) {
   const sessionId = useSession();
   const addToCart = useAddToCart();
   const qc = useQueryClient();
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [selectedColor, setSelectedColor] = useState<string>("");
   const [added, setAdded] = useState(false);
-  const [, setLocation] = useLocation();
   const [mainImg, setMainImg] = useState(0);
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-muted-foreground animate-pulse tracking-widest text-xs">CARGANDO...</div>
-      </div>
-    );
-  }
-  if (!product) {
-    return (
-      <div className="text-center py-20">
-        <div className="text-muted-foreground tracking-widest text-xs">PIEZA NO ENCONTRADA</div>
-      </div>
-    );
-  }
+  const [sizeError, setSizeError] = useState(false);
 
   const allImages =
     product.images && product.images.length > 0
@@ -779,6 +805,33 @@ function ProductDetail({ params }: { params: { handle: string } }) {
       : product.imageUrl
       ? [product.imageUrl]
       : [];
+
+  const hasSizes = product.sizes && product.sizes.length > 0;
+  const hasColors = product.colors && product.colors.length > 0;
+
+  /* Mensaje WhatsApp pre-armado */
+  const buildOrderMsg = () => {
+    const lines = [
+      `¡Hola! Quiero comprar este producto:`,
+      ``,
+      `🛍️ *${product.name}*`,
+      `💰 Precio: $${Number(product.price).toLocaleString("es-CO")} COP`,
+      selectedSize ? `📏 Talla: ${selectedSize}` : "",
+      selectedColor ? `🎨 Color: ${selectedColor}` : "",
+      ``,
+      `¿Cómo procedo con el pago?`,
+    ].filter(Boolean).join("\n");
+    return lines;
+  };
+
+  const handleBuyWa = () => {
+    if (hasSizes && !selectedSize) {
+      setSizeError(true);
+      setTimeout(() => setSizeError(false), 2500);
+      return;
+    }
+    window.open(buildWaOrderLink(buildOrderMsg()), "_blank");
+  };
 
   const handleAdd = () => {
     if (!sessionId) return;
@@ -800,28 +853,42 @@ function ProductDetail({ params }: { params: { handle: string } }) {
         onSuccess: () => {
           qc.invalidateQueries({ queryKey: getGetCartQueryKey({ sessionId }) });
           setAdded(true);
-          setTimeout(() => setAdded(false), 2000);
+          setTimeout(() => setAdded(false), 2500);
         },
       },
     );
   };
 
+  const discount = product.originalPrice
+    ? Math.round((1 - Number(product.price) / Number(product.originalPrice)) * 100)
+    : 0;
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-      {/* IMAGES */}
+      {/* ── IMÁGENES ── */}
       <div className="flex flex-col gap-3">
-        <div className="border border-border product-card overflow-hidden">
+        <div className="border border-border overflow-hidden relative group">
           <div className="aspect-[3/4] bg-card flex items-center justify-center">
             {allImages[mainImg] ? (
               <img
                 src={allImages[mainImg]}
                 alt={product.name}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
             ) : (
               <div className="text-muted-foreground text-xs tracking-widest">[ SIN IMAGEN ]</div>
             )}
           </div>
+          {discount > 0 && (
+            <div className="absolute top-3 left-3 bg-white text-black text-xs font-bold px-2 py-1 tracking-widest">
+              -{discount}%
+            </div>
+          )}
+          {!product.inStock && (
+            <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+              <span className="text-white text-xs tracking-[0.4em] border border-white/40 px-4 py-2">AGOTADO</span>
+            </div>
+          )}
         </div>
         {allImages.length > 1 && (
           <div className="grid grid-cols-5 gap-2">
@@ -840,46 +907,64 @@ function ProductDetail({ params }: { params: { handle: string } }) {
         )}
       </div>
 
-      {/* DETAILS */}
+      {/* ── DETALLES ── */}
       <div className="flex flex-col gap-6">
+        {/* Categoría y nombre */}
         <div>
           <p className="text-xs tracking-[0.4em] text-muted-foreground mb-2">
-            {product.category.toUpperCase()} — CREW SHOWROOM
+            {product.category.toUpperCase()} — CREW SELECT SHOP
           </p>
-          <h1
-            className="glitch-text text-3xl md:text-4xl font-bold uppercase"
-            data-text={product.name}
-          >
+          <h1 className="text-3xl md:text-4xl font-bold uppercase leading-tight">
             {product.name}
           </h1>
         </div>
 
-        <div className="flex items-baseline gap-4">
-          <span className="text-2xl font-bold">
+        {/* Precio */}
+        <div className="flex items-baseline gap-4 border-y border-border py-4">
+          <span className="text-3xl font-black">
             ${Number(product.price).toLocaleString("es-CO")}
+            <span className="text-sm font-normal text-muted-foreground ml-1">COP</span>
           </span>
           {product.originalPrice && (
-            <span className="text-muted-foreground line-through text-sm">
+            <span className="text-muted-foreground line-through text-base">
               ${Number(product.originalPrice).toLocaleString("es-CO")}
+            </span>
+          )}
+          {discount > 0 && (
+            <span className="text-xs font-bold text-green-400 tracking-widest">
+              AHORRAS {discount}%
             </span>
           )}
         </div>
 
+        {/* Descripción */}
         {product.description && (
-          <p className="text-sm text-muted-foreground leading-relaxed">{product.description}</p>
+          <p className="text-sm text-muted-foreground leading-relaxed border-b border-border pb-4">
+            {product.description}
+          </p>
         )}
 
-        {product.sizes && product.sizes.length > 0 && (
+        {/* Tallas */}
+        {hasSizes && (
           <div>
-            <p className="text-xs tracking-widest text-muted-foreground mb-2">TALLA</p>
+            <div className="flex justify-between items-center mb-2">
+              <p className={`text-xs tracking-widest ${sizeError ? "text-red-400" : "text-muted-foreground"}`}>
+                {sizeError ? "⚠ SELECCIONÁ UNA TALLA PRIMERO" : "TALLA"}
+              </p>
+              {selectedSize && (
+                <span className="text-xs tracking-widest text-foreground font-bold">{selectedSize} SELECCIONADA</span>
+              )}
+            </div>
             <div className="flex gap-2 flex-wrap">
               {product.sizes.map((size) => (
                 <button
                   key={size}
-                  onClick={() => setSelectedSize(size)}
-                  className={`border px-4 py-2 text-xs tracking-widest uppercase transition-colors ${
+                  onClick={() => { setSelectedSize(size); setSizeError(false); }}
+                  className={`border px-5 py-2.5 text-xs tracking-widest uppercase font-bold transition-all duration-150 ${
                     selectedSize === size
-                      ? "border-foreground bg-foreground text-background"
+                      ? "border-foreground bg-foreground text-background scale-105"
+                      : sizeError
+                      ? "border-red-400/50 hover:border-red-400"
                       : "border-border hover:border-foreground"
                   }`}
                 >
@@ -890,7 +975,8 @@ function ProductDetail({ params }: { params: { handle: string } }) {
           </div>
         )}
 
-        {product.colors && product.colors.length > 0 && (
+        {/* Colores */}
+        {hasColors && (
           <div>
             <p className="text-xs tracking-widest text-muted-foreground mb-2">COLOR</p>
             <div className="flex gap-2 flex-wrap">
@@ -911,45 +997,90 @@ function ProductDetail({ params }: { params: { handle: string } }) {
           </div>
         )}
 
+        {/* CTAs */}
         {product.inStock ? (
-          <button
-            onClick={handleAdd}
-            disabled={addToCart.isPending}
-            className="border border-foreground px-8 py-4 text-xs tracking-[0.3em] uppercase font-bold hover:bg-foreground hover:text-background transition-colors disabled:opacity-50"
-          >
-            {added
-              ? "[ AGREGADO AL CARRITO ]"
-              : addToCart.isPending
-              ? "[ AGREGANDO... ]"
-              : "[ AGREGAR AL CARRITO ]"}
-          </button>
+          <div className="flex flex-col gap-3 pt-2">
+            {/* Botón primario — COMPRAR POR WHATSAPP */}
+            <button
+              onClick={handleBuyWa}
+              className="flex items-center justify-center gap-3 bg-[#25D366] text-white px-8 py-4 text-sm tracking-[0.3em] uppercase font-bold hover:bg-[#1ebe5d] transition-colors"
+            >
+              <WaIcon size={18} />
+              COMPRAR AHORA
+            </button>
+
+            {/* Botón secundario — agregar al carrito */}
+            <button
+              onClick={handleAdd}
+              disabled={addToCart.isPending}
+              className="border border-foreground px-8 py-3.5 text-xs tracking-[0.3em] uppercase font-bold hover:bg-foreground hover:text-background transition-colors disabled:opacity-50"
+            >
+              {added
+                ? "✓ AGREGADO AL CARRITO"
+                : addToCart.isPending
+                ? "AGREGANDO..."
+                : "AGREGAR AL CARRITO"}
+            </button>
+          </div>
         ) : (
-          <div className="border border-border px-8 py-4 text-center text-xs tracking-widest text-muted-foreground">
-            AGOTADO — CONSULTÁ AL SHOWROOM
+          <div className="flex flex-col gap-3 pt-2">
+            <div className="border border-border px-8 py-4 text-center text-xs tracking-widest text-muted-foreground">
+              STOCK AGOTADO
+            </div>
+            <a
+              href={buildWaOrderLink(`Hola! Me interesa *${product.name}* — ¿tienen stock disponible o cuándo vuelve?`)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 border border-white/20 px-8 py-3 text-xs tracking-widest text-muted-foreground hover:text-foreground hover:border-foreground transition-colors"
+            >
+              <WaIcon size={12} />
+              AVISAME CUANDO HAYA STOCK
+            </a>
           </div>
         )}
 
-        <a
-          href={WA_LINK}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs text-muted-foreground tracking-widest hover:text-foreground transition-colors flex items-center gap-2"
-        >
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
-          </svg>
-          CONSULTAR AL SHOWROOM
-        </a>
+        {/* Garantías / trust */}
+        <div className="border border-border/50 p-4 grid grid-cols-3 gap-3">
+          {[
+            { icon: "🔒", label: "PAGO SEGURO" },
+            { icon: "📦", label: "ENVÍO A TODO COLOMBIA" },
+            { icon: "💬", label: "ATENCIÓN DIRECTA" },
+          ].map(({ icon, label }) => (
+            <div key={label} className="flex flex-col items-center gap-1 text-center">
+              <span className="text-base">{icon}</span>
+              <span className="text-[9px] tracking-widest text-muted-foreground">{label}</span>
+            </div>
+          ))}
+        </div>
 
-        <button
-          onClick={() => setLocation("/cart")}
-          className="text-xs text-muted-foreground tracking-widest hover:text-foreground transition-colors text-left"
-        >
-          VER CARRITO &rsaquo;
-        </button>
+        {/* Tags */}
+        {product.tags && product.tags.length > 0 && (
+          <div className="flex gap-2 flex-wrap">
+            {product.tags.slice(0, 6).map((tag) => (
+              <span key={tag} className="text-[9px] tracking-widest text-muted-foreground border border-border px-2 py-1 uppercase">
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
+}
+
+function ProductDetail({ params }: { params: { handle: string } }) {
+  const { data: product, isLoading } = useProductByHandle(params.handle);
+  if (isLoading) return (
+    <div className="flex items-center justify-center h-64">
+      <div className="text-muted-foreground animate-pulse tracking-widest text-xs">CARGANDO...</div>
+    </div>
+  );
+  if (!product) return (
+    <div className="text-center py-20">
+      <div className="text-muted-foreground tracking-widest text-xs">PIEZA NO ENCONTRADA</div>
+    </div>
+  );
+  return <ProductDetailView product={product} />;
 }
 
 /* ─── CART ──────────────────────────────────────────────────── */
@@ -1073,11 +1204,36 @@ function CartPage() {
               ${Number(cart?.total ?? 0).toLocaleString("es-CO")}
             </span>
           </div>
+          {/* Compra por WhatsApp — botón primario */}
+          {(() => {
+            const waMsg = [
+              `¡Hola! Quiero hacer este pedido:`,
+              ``,
+              ...items.map((item) =>
+                `🛍️ *${item.product?.name ?? `Producto #${item.productId}`}*${item.size ? ` — Talla: ${item.size}` : ""}${item.color ? ` — Color: ${item.color}` : ""} x${item.quantity} → $${(Number(item.price) * item.quantity).toLocaleString("es-CO")} COP`
+              ),
+              ``,
+              `💰 *TOTAL: $${Number(cart?.total ?? 0).toLocaleString("es-CO")} COP*`,
+              ``,
+              `¿Cómo procedo con el pago?`,
+            ].join("\n");
+            return (
+              <a
+                href={buildWaOrderLink(waMsg)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-3 bg-[#25D366] text-white px-8 py-4 text-sm tracking-[0.3em] uppercase font-bold hover:bg-[#1ebe5d] transition-colors"
+              >
+                <WaIcon size={18} />
+                PEDIR POR WHATSAPP
+              </a>
+            );
+          })()}
           <Link
             href="/checkout"
-            className="border border-foreground px-8 py-4 text-center text-xs tracking-[0.3em] uppercase font-bold hover:bg-foreground hover:text-background transition-colors"
+            className="border border-border px-8 py-3 text-center text-xs tracking-[0.3em] uppercase text-muted-foreground hover:border-foreground hover:text-foreground transition-colors"
           >
-            [ CONTINUAR AL PAGO ]
+            PAGAR ONLINE
           </Link>
         </div>
       )}
@@ -1383,6 +1539,7 @@ function RouterContent() {
             <Route path="/shop" component={Shop} />
             <Route path="/showroom" component={ShowroomPage} />
             <Route path="/product/:handle" component={ProductDetail} />
+            <Route path="/product-id/:id" component={ProductDetailById} />
             <Route path="/cart" component={CartPage} />
             <Route path="/checkout" component={CheckoutPage} />
             <Route path="/order-success" component={OrderSuccess} />
