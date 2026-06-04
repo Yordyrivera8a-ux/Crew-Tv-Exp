@@ -33,7 +33,7 @@ const WA_SALES = "573206610841";
 const SIZES = ["S", "M", "L", "XL", "XXL"];
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 60000 } },
+  defaultOptions: { queries: { retry: 1, staleTime: 5000 } },
 });
 
 interface Product {

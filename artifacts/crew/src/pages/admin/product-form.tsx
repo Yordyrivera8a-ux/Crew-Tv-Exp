@@ -34,6 +34,17 @@ const EMPTY: ProductForm = {
   featured: false,
 };
 
+const inputClass = "bg-transparent border border-white/20 text-white text-xs tracking-wide px-4 py-3 focus:border-white outline-none transition-colors";
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-xs tracking-widest text-white/40">{label}</label>
+      {children}
+    </div>
+  );
+}
+
 export function AdminProductForm() {
   const params = useParams<{ id?: string }>();
   const isNew = !params.id || params.id === "new";
@@ -125,15 +136,6 @@ export function AdminProductForm() {
       setSaving(false);
     }
   };
-
-  const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-xs tracking-widest text-white/40">{label}</label>
-      {children}
-    </div>
-  );
-
-  const inputClass = "bg-transparent border border-white/20 text-white text-xs tracking-wide px-4 py-3 focus:border-white outline-none transition-colors";
 
   if (loading) {
     return (
