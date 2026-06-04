@@ -516,38 +516,63 @@ function Shop() {
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [selectedSize, setSelectedSize] = useState<string>("");
   const { data: categories } = useGetCategories();
-  const { data: allProducts, isLoading } = useListProducts(
-    selectedCategory ? { category: selectedCategory } : undefined,
-    {
-      query: {
-        queryKey: getListProductsQueryKey(
-          selectedCategory ? { category: selectedCategory } : undefined,
-        ),
-      },
-    },
-  );
-
-  const products = (allProducts as unknown as Product[] | undefined)?.filter((p) => {
-    if (!selectedSize) return true;
-    return p.sizes?.some((s) =>
-      s.toLowerCase().replace(/\s+/g, "").includes(selectedSize.toLowerCase()),
-    );
+  const { data: rawProducts, isLoading } = useListProducts(undefined, {
+    query: { queryKey: getListProductsQueryKey(undefined) },
   });
+
+  const allProducts = rawProducts as unknown as Product[] | undefined;
+
+  const filtered = allProducts?.filter((p) => {
+    const catOk = !selectedCategory || p.category === selectedCategory;
+    const sizeOk =
+      !selectedSize ||
+      p.sizes?.some((s) =>
+        s.toLowerCase().replace(/\s+/g, "").includes(selectedSize.toLowerCase()),
+      );
+    return catOk && sizeOk;
+  });
+
+  const catList = (categories as unknown as string[] | undefined) ?? [];
+
+  const grouped: { category: string; products: Product[] }[] = selectedCategory
+    ? [{ category: selectedCategory, products: filtered ?? [] }]
+    : catList
+        .map((cat) => ({
+          category: cat,
+          products: (filtered ?? []).filter((p) => p.category === cat),
+        }))
+        .filter((g) => g.products.length > 0);
+
+  const uncategorised = (filtered ?? []).filter(
+    (p) => !catList.includes(p.category),
+  );
+  if (!selectedCategory && uncategorised.length > 0) {
+    grouped.push({ category: "Otros", products: uncategorised });
+  }
+
+  const totalVisible = filtered?.length ?? 0;
+
+  const scrollToCategory = (cat: string) => {
+    const el = document.getElementById(`cat-${cat}`);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div>
+      {/* Header */}
       <div className="flex items-center gap-4 mb-8">
         <h1 className="glitch-text text-3xl font-bold" data-text="CATÁLOGO">
           CATÁLOGO
         </h1>
         <div className="flex-1 h-px bg-border" />
         <span className="text-xs text-muted-foreground tracking-widest">
-          {products?.length ?? 0} PIEZAS
+          {totalVisible} PIEZAS
         </span>
       </div>
 
-      <div className="flex flex-col gap-3 mb-8">
-        {/* CATEGORY FILTER */}
+      {/* Filters */}
+      <div className="flex flex-col gap-3 mb-10">
+        {/* CATEGORY */}
         <div>
           <p className="text-xs tracking-widest text-muted-foreground mb-2">COLECCIÓN</p>
           <div className="flex gap-2 flex-wrap">
@@ -561,10 +586,17 @@ function Shop() {
             >
               TODAS
             </button>
-            {(categories as unknown as string[] | undefined)?.map((cat) => (
+            {catList.map((cat) => (
               <button
                 key={cat}
-                onClick={() => setSelectedCategory(cat === selectedCategory ? "" : cat)}
+                onClick={() => {
+                  if (selectedCategory === cat) {
+                    setSelectedCategory("");
+                  } else {
+                    setSelectedCategory(cat);
+                    setTimeout(() => scrollToCategory(cat), 80);
+                  }
+                }}
                 className={`text-xs px-4 py-2 border tracking-widest uppercase transition-colors ${
                   selectedCategory === cat
                     ? "border-foreground bg-foreground text-background"
@@ -577,7 +609,7 @@ function Shop() {
           </div>
         </div>
 
-        {/* SIZE FILTER */}
+        {/* SIZE */}
         <div>
           <p className="text-xs tracking-widest text-muted-foreground mb-2">TALLA</p>
           <div className="flex gap-2 flex-wrap">
@@ -608,21 +640,42 @@ function Shop() {
         </div>
       </div>
 
+      {/* Content */}
       {isLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
             <div key={i} className="border border-border aspect-[3/4] animate-pulse bg-card" />
           ))}
         </div>
-      ) : products?.length === 0 ? (
+      ) : totalVisible === 0 ? (
         <div className="border border-border p-16 text-center">
           <div className="text-muted-foreground text-xs tracking-widest">
-            SIN PIEZAS EN TALLA {selectedSize} {selectedCategory ? `/ ${selectedCategory.toUpperCase()}` : ""}
+            SIN PIEZAS
+            {selectedSize ? ` EN TALLA ${selectedSize}` : ""}
+            {selectedCategory ? ` / ${selectedCategory.toUpperCase()}` : ""}
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {products?.map((p) => <ProductCard key={p.id} p={p} size="sm" />)}
+        <div className="flex flex-col gap-14">
+          {grouped.map(({ category, products }) => (
+            <section key={category} id={`cat-${category}`}>
+              {/* Category header */}
+              <div className="flex items-center gap-4 mb-6">
+                <span className="text-xs tracking-[0.4em] text-muted-foreground uppercase">
+                  {category}
+                </span>
+                <div className="flex-1 h-px bg-border" />
+                <span className="text-xs text-muted-foreground/50 tracking-widest">
+                  {products.length}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {products.map((p) => (
+                  <ProductCard key={p.id} p={p} size="sm" />
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
       )}
     </div>
