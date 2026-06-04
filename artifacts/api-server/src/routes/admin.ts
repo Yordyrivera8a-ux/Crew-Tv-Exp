@@ -124,6 +124,7 @@ router.post("/admin/products", adminAuth, async (req, res) => {
     colors?: string[];
     tags?: string[];
     inStock?: boolean;
+    stockQuantity?: number | null;
     featured?: boolean;
   };
 
@@ -141,6 +142,7 @@ router.post("/admin/products", adminAuth, async (req, res) => {
       colors: body.colors ?? [],
       tags: body.tags ?? [],
       inStock: body.inStock ?? true,
+      stockQuantity: body.stockQuantity ?? null,
       featured: body.featured ?? false,
     })
     .returning();
@@ -163,6 +165,7 @@ router.patch("/admin/products/:id", adminAuth, async (req, res) => {
     colors: string[];
     tags: string[];
     inStock: boolean;
+    stockQuantity: number | null;
     featured: boolean;
   }>;
 

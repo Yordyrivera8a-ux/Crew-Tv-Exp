@@ -14,6 +14,7 @@ export const productsTable = pgTable("products", {
   sizes: text("sizes").array().notNull().default([]),
   colors: text("colors").array().notNull().default([]),
   inStock: boolean("in_stock").notNull().default(true),
+  stockQuantity: integer("stock_quantity"),
   featured: boolean("featured").notNull().default(false),
   tags: text("tags").array().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

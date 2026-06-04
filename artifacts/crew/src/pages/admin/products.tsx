@@ -10,6 +10,7 @@ interface Product {
   price: string;
   originalPrice?: string;
   inStock: boolean;
+  stockQuantity?: number | null;
   featured: boolean;
   imageUrl: string;
   sizes: string[];

@@ -48,6 +48,7 @@ interface Product {
   sizes: string[];
   colors: string[];
   inStock: boolean;
+  stockQuantity?: number | null;
   featured: boolean;
   tags: string[];
   handle?: string | null;
@@ -830,6 +831,11 @@ function ProductDetailView({ product }: { product: Product }) {
       setTimeout(() => setSizeError(false), 2500);
       return;
     }
+    fetch("/api/events/purchase-click", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productId: product.id, sessionId: sessionId ?? undefined }),
+    }).catch(() => {});
     window.open(buildWaOrderLink(buildOrderMsg()), "_blank");
   };
 
@@ -936,6 +942,13 @@ function ProductDetailView({ product }: { product: Product }) {
             </span>
           )}
         </div>
+
+        {/* Stock visible */}
+        {product.inStock && product.stockQuantity != null && product.stockQuantity > 0 && (
+          <p className="text-xs tracking-widest text-green-400/80">
+            {product.stockQuantity} UNIDADES DISPONIBLES
+          </p>
+        )}
 
         {/* Descripción */}
         {product.description && (

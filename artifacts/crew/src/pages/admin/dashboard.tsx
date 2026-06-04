@@ -12,15 +12,26 @@ interface Stats {
   byCategory: { category: string; count: number }[];
 }
 
+interface Analytics {
+  totalClicks: number;
+  todayClicks: number;
+  topProducts: { productId: number; clicks: number; productName?: string }[];
+  last7Days: { day: string; clicks: number }[];
+}
+
 export function AdminDashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    adminFetch("/admin/stats")
-      .then((r) => r.json())
-      .then((d) => setStats(d as Stats))
-      .finally(() => setLoading(false));
+    Promise.all([
+      adminFetch("/admin/stats").then((r) => r.json()),
+      adminFetch("/admin/analytics").then((r) => r.json()),
+    ]).then(([s, a]) => {
+      setStats(s as Stats);
+      setAnalytics(a as Analytics);
+    }).finally(() => setLoading(false));
   }, []);
 
   const statCards = stats
@@ -59,6 +70,51 @@ export function AdminDashboard() {
                 </div>
               ))}
             </div>
+
+            {/* ANALYTICS */}
+            {analytics && (
+              <div className="mb-10">
+                <p className="text-xs tracking-[0.4em] text-white/40 mb-4">ANALÍTICA — CLICS EN COMPRAR</p>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-white/10 mb-6">
+                  <div className="bg-black p-5">
+                    <p className="text-xs tracking-widest text-white/40 mb-1">TOTAL CLICS</p>
+                    <p className="text-2xl font-black">{Number(analytics.totalClicks).toLocaleString("es-CO")}</p>
+                  </div>
+                  <div className="bg-black p-5">
+                    <p className="text-xs tracking-widest text-white/40 mb-1">HOY</p>
+                    <p className="text-2xl font-black text-green-400">{Number(analytics.todayClicks).toLocaleString("es-CO")}</p>
+                  </div>
+                </div>
+                {analytics.topProducts.length > 0 && (
+                  <div className="border border-white/10 divide-y divide-white/10">
+                    <div className="flex justify-between px-4 py-2 text-xs tracking-widest text-white/30">
+                      <span>PRODUCTO</span>
+                      <span>CLICS</span>
+                    </div>
+                    {analytics.topProducts.map(({ productId, clicks }, i) => {
+                      const maxClicks = analytics.topProducts[0]?.clicks ?? 1;
+                      const pct = Math.round((Number(clicks) / Number(maxClicks)) * 100);
+                      return (
+                        <div key={productId} className="flex items-center justify-between px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            <span className="text-white/20 text-xs w-4">{i + 1}</span>
+                            <span className="text-xs tracking-widest text-white/70">
+                              ID #{productId}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div className="w-24 h-px bg-white/10 relative">
+                              <div className="absolute inset-y-0 left-0 bg-white" style={{ width: `${pct}%`, height: "1px" }} />
+                            </div>
+                            <span className="text-xs font-bold w-6 text-right">{Number(clicks)}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* BY CATEGORY */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

@@ -22,6 +22,7 @@ interface ProductForm {
   colors: string;
   tags: string;
   inStock: boolean;
+  stockQuantity: string;
   featured: boolean;
 }
 
@@ -36,6 +37,7 @@ const EMPTY: ProductForm = {
   colors: "",
   tags: "",
   inStock: true,
+  stockQuantity: "",
   featured: false,
 };
 
@@ -102,6 +104,7 @@ export function AdminProductForm() {
           colors: Array.isArray(p.colors) ? (p.colors as string[]).join(", ") : "",
           tags: Array.isArray(p.tags) ? (p.tags as string[]).join(", ") : "",
           inStock: Boolean(p.inStock),
+          stockQuantity: p.stockQuantity != null ? String(p.stockQuantity) : "",
           featured: Boolean(p.featured),
         });
       })
@@ -129,6 +132,7 @@ export function AdminProductForm() {
         tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean),
         price: form.price,
         originalPrice: form.originalPrice || undefined,
+        stockQuantity: form.stockQuantity !== "" ? parseInt(form.stockQuantity, 10) : null,
       };
       const r = await adminFetch(
         isNew ? "/admin/products" : `/admin/products/${params.id}`,
@@ -208,6 +212,20 @@ export function AdminProductForm() {
                 value={form.originalPrice}
                 onChange={(e) => set("originalPrice", e.target.value)}
                 placeholder="0.00"
+              />
+            </Field>
+          </div>
+
+          {/* Stock */}
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="STOCK (unidades)">
+              <input
+                className={inputClass}
+                type="number"
+                min="0"
+                value={form.stockQuantity}
+                onChange={(e) => set("stockQuantity", e.target.value)}
+                placeholder="Dejar vacío = sin límite"
               />
             </Field>
           </div>
