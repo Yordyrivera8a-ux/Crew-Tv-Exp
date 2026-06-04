@@ -139,7 +139,7 @@ function BootScreen({ onDone }: { onDone: () => void }) {
 
 /* ─── PRODUCT CARD ─────────────────────────────────────────── */
 function ProductCard({ p, size = "md" }: { p: Product; size?: "sm" | "md" }) {
-  const href = p.handle ? `/product/${p.handle}` : `/product-id/${p.id}`;
+  const href = `/product-id/${p.id}`;
   return (
     <Link
       href={href}
