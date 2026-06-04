@@ -1,7 +1,12 @@
 import { useState, useEffect, FormEvent, useRef } from "react";
 import { useLocation, useParams } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { AdminLayout } from "@/components/admin-layout";
 import { adminFetch } from "@/hooks/use-admin-auth";
+import {
+  getGetFeaturedProductsQueryKey,
+  getListProductsQueryKey,
+} from "@workspace/api-client-react";
 
 const CATEGORIES = ["T-Shirts", "Hoodies", "Shorts", "Caps", "Accessories", "Pants", "Hype"];
 const ALL_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -49,6 +54,7 @@ export function AdminProductForm() {
   const params = useParams<{ id?: string }>();
   const isNew = !params.id || params.id === "new";
   const [, navigate] = useLocation();
+  const qc = useQueryClient();
   const [form, setForm] = useState<ProductForm>(EMPTY);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!isNew);
@@ -129,6 +135,8 @@ export function AdminProductForm() {
         { method: isNew ? "POST" : "PATCH", body: JSON.stringify(body) }
       );
       if (!r.ok) throw new Error("Error al guardar");
+      await qc.invalidateQueries({ queryKey: getGetFeaturedProductsQueryKey() });
+      await qc.invalidateQueries({ queryKey: getListProductsQueryKey() });
       navigate("/admin/products");
     } catch {
       setError("Error al guardar el producto. Revisá los campos.");
