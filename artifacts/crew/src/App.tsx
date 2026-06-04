@@ -163,6 +163,150 @@ function ProductCard({ p, size = "md" }: { p: Product; size?: "sm" | "md" }) {
   );
 }
 
+/* ─── HERO BANNER ──────────────────────────────────────────── */
+const CATALOG_HINTS = [
+  "HOODIES · CAPS · SHORTS",
+  "MARCAS INTERNACIONALES",
+  "STOCK LIMITADO",
+  "NUEVAS LLEGADAS ↗",
+  "PIEZAS ÚNICAS",
+];
+
+const COMMUNITY_PERKS = [
+  "✦ DROPS ANTES QUE NADIE",
+  "✦ DESCUENTOS EXCLUSIVOS",
+  "✦ ACCESO AL SHOWROOM",
+];
+
+interface StoreStats {
+  totalProducts?: number;
+  totalOrders?: number;
+  categories?: number;
+}
+
+function HeroBanner({ stats }: { stats: StoreStats | undefined }) {
+  const [catalogHover, setCatalogHover] = useState(false);
+  const [communityHover, setCommunityHover] = useState(false);
+  const [hintIdx, setHintIdx] = useState(0);
+  const [perkIdx, setPerkIdx] = useState(0);
+  const [catalogClicked, setCatalogClicked] = useState(false);
+  const [viewers] = useState(() => Math.floor(Math.random() * 30) + 12);
+
+  useEffect(() => {
+    if (!catalogHover) return;
+    const t = setInterval(() => setHintIdx((i) => (i + 1) % CATALOG_HINTS.length), 1200);
+    return () => clearInterval(t);
+  }, [catalogHover]);
+
+  useEffect(() => {
+    if (!communityHover) return;
+    const t = setInterval(() => setPerkIdx((i) => (i + 1) % COMMUNITY_PERKS.length), 900);
+    return () => clearInterval(t);
+  }, [communityHover]);
+
+  return (
+    <section className="relative overflow-hidden border border-border group">
+      <img
+        src="/banner-hero.jpg"
+        alt="CREW Select Shop"
+        className="w-full object-cover transition-transform duration-700 group-hover:scale-[1.015]"
+        style={{ maxHeight: "480px", objectPosition: "center" }}
+      />
+
+      {/* Live viewers badge */}
+      <div className="absolute top-4 left-4 flex items-center gap-2 bg-black/80 border border-white/10 px-3 py-1.5 backdrop-blur-sm">
+        <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+        <span className="text-white text-[10px] tracking-widest">{viewers} VIENDO AHORA</span>
+      </div>
+
+      {/* CTA buttons */}
+      <div className="absolute bottom-0 left-0 right-0 flex justify-center gap-4 pb-6">
+
+        {/* ── VER CATÁLOGO ── */}
+        <div className="relative flex flex-col items-center gap-2">
+          {/* Hint bubble — appears on hover */}
+          <div
+            className="transition-all duration-300 overflow-hidden"
+            style={{ maxHeight: catalogHover ? "40px" : "0px", opacity: catalogHover ? 1 : 0 }}
+          >
+            <div className="bg-black border border-white/20 px-4 py-1.5 text-center whitespace-nowrap">
+              <span className="text-white text-[10px] tracking-widest transition-all duration-300">
+                {CATALOG_HINTS[hintIdx]}
+              </span>
+            </div>
+          </div>
+
+          <Link
+            href="/shop"
+            className="relative bg-black text-white px-8 py-3 text-xs tracking-[0.4em] uppercase font-bold transition-all duration-200 hover:px-10 hover:tracking-[0.6em] border border-transparent hover:border-white/30 overflow-hidden"
+            onMouseEnter={() => { setCatalogHover(true); setHintIdx(0); }}
+            onMouseLeave={() => setCatalogHover(false)}
+            onClick={() => { setCatalogClicked(true); setTimeout(() => setCatalogClicked(false), 600); }}
+          >
+            {/* Flash ripple on click */}
+            {catalogClicked && (
+              <span className="absolute inset-0 bg-white/20 animate-ping rounded-none" />
+            )}
+            {stats?.totalProducts
+              ? `${stats.totalProducts} PIEZAS — VER TODO`
+              : "VER CATÁLOGO"}
+          </Link>
+
+          {/* Stock urgency tag */}
+          <div
+            className="transition-all duration-300 overflow-hidden"
+            style={{ maxHeight: catalogHover ? "24px" : "0px", opacity: catalogHover ? 1 : 0 }}
+          >
+            <span className="text-[9px] tracking-[0.4em] text-red-400 animate-pulse">
+              ● STOCK LIMITADO
+            </span>
+          </div>
+        </div>
+
+        {/* ── COMUNIDAD ── */}
+        <div className="relative flex flex-col items-center gap-2">
+          {/* Perk bubble — appears on hover */}
+          <div
+            className="transition-all duration-300 overflow-hidden"
+            style={{ maxHeight: communityHover ? "40px" : "0px", opacity: communityHover ? 1 : 0 }}
+          >
+            <div className="bg-white border border-black/10 px-4 py-1.5 text-center whitespace-nowrap">
+              <span className="text-black text-[10px] tracking-widest">
+                {COMMUNITY_PERKS[perkIdx]}
+              </span>
+            </div>
+          </div>
+
+          <a
+            href={WA_LINK}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="relative bg-white text-black px-8 py-3 text-xs tracking-[0.4em] uppercase font-bold transition-all duration-200 hover:px-10 hover:tracking-[0.6em] border border-transparent hover:border-black/20 flex items-center gap-2"
+            onMouseEnter={() => { setCommunityHover(true); setPerkIdx(0); }}
+            onMouseLeave={() => setCommunityHover(false)}
+          >
+            <span
+              className="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0"
+              style={{ animation: "pulse 1.4s ease-in-out infinite" }}
+            />
+            COMUNIDAD
+          </a>
+
+          {/* Members count */}
+          <div
+            className="transition-all duration-300 overflow-hidden"
+            style={{ maxHeight: communityHover ? "24px" : "0px", opacity: communityHover ? 1 : 0 }}
+          >
+            <span className="text-[9px] tracking-[0.4em] text-white/60">
+              ACCESO GRATIS · SOLO POR WHATSAPP
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ─── HOME ─────────────────────────────────────────────────── */
 function Home() {
   const { data: featured, isLoading } = useGetFeaturedProducts({
@@ -173,30 +317,7 @@ function Home() {
   return (
     <div className="flex flex-col gap-20">
       {/* HERO BANNER — main image */}
-      <section className="relative overflow-hidden border border-border">
-        <img
-          src="/banner-hero.jpg"
-          alt="CREW Select Shop"
-          className="w-full object-cover"
-          style={{ maxHeight: "480px", objectPosition: "center" }}
-        />
-        <div className="absolute bottom-0 left-0 right-0 flex justify-center gap-4 pb-6">
-          <Link
-            href="/shop"
-            className="bg-black text-white px-8 py-3 text-xs tracking-[0.4em] uppercase font-bold hover:bg-black/80 transition-colors"
-          >
-            VER CATÁLOGO
-          </Link>
-          <a
-            href={WA_LINK}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-white text-black px-8 py-3 text-xs tracking-[0.4em] uppercase font-bold hover:bg-white/80 transition-colors"
-          >
-            COMUNIDAD
-          </a>
-        </div>
-      </section>
+      <HeroBanner stats={stats} />
 
       {/* HERO */}
       <section className="min-h-[80vh] flex flex-col items-center justify-center text-center gap-6 relative border-b border-border pb-16">
