@@ -6,10 +6,7 @@ import { adminAuth } from "../middleware/admin-auth.js";
 
 const router = Router();
 
-const UPLOAD_DIR = path.resolve(
-  new URL(".", import.meta.url).pathname,
-  "../../../../artifacts/crew/public/uploads"
-);
+const UPLOAD_DIR = path.resolve(process.cwd(), "uploads");
 
 if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -46,9 +43,10 @@ router.post(
       res.status(400).json({ error: "No se recibió ningún archivo." });
       return;
     }
-    const url = `/uploads/${req.file.filename}`;
+    const url = `/api/uploads/${req.file.filename}`;
     res.json({ url });
   }
 );
 
+export { UPLOAD_DIR };
 export default router;
