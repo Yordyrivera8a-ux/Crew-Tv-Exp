@@ -5,6 +5,7 @@ import { AdminLayout } from "@/components/admin-layout";
 import { adminFetch } from "@/hooks/use-admin-auth";
 import {
   getGetFeaturedProductsQueryKey,
+  getGetCategoriesQueryKey,
   getListProductsQueryKey,
 } from "@workspace/api-client-react";
 
@@ -136,6 +137,10 @@ export function AdminProductForm() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!form.category) {
+      setError("Seleccioná una categoría antes de guardar.");
+      return;
+    }
     setError("");
     setSaving(true);
     try {
@@ -152,8 +157,11 @@ export function AdminProductForm() {
         { method: isNew ? "POST" : "PATCH", body: JSON.stringify(body) }
       );
       if (!r.ok) throw new Error("Error al guardar");
-      await qc.invalidateQueries({ queryKey: getGetFeaturedProductsQueryKey() });
-      await qc.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: getGetFeaturedProductsQueryKey() }),
+        qc.invalidateQueries({ queryKey: getListProductsQueryKey() }),
+        qc.invalidateQueries({ queryKey: getGetCategoriesQueryKey() }),
+      ]);
       navigate("/admin/products");
     } catch {
       setError("Error al guardar el producto. Revisá los campos.");
@@ -251,8 +259,14 @@ export function AdminProductForm() {
               onChange={(e) => set("category", e.target.value)}
               required
             >
+              {categories.length === 0 && (
+                <option value="" disabled>CARGANDO...</option>
+              )}
+              {categories.length > 0 && !form.category && (
+                <option value="" disabled>— SELECCIONÁ UNA CATEGORÍA —</option>
+              )}
               {categories.map((c) => (
-                <option key={c} value={c}>{c}</option>
+                <option key={c} value={c}>{c.toUpperCase()}</option>
               ))}
             </select>
           </Field>

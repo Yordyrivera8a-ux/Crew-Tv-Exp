@@ -340,7 +340,7 @@ function HeroBanner({ stats }: { stats: StoreStats | undefined }) {
 /* ─── HOME ─────────────────────────────────────────────────── */
 function Home() {
   const { data: featured, isLoading } = useGetFeaturedProducts({
-    query: { queryKey: getGetFeaturedProductsQueryKey() },
+    query: { queryKey: getGetFeaturedProductsQueryKey(), staleTime: 0, refetchOnMount: true },
   });
   const { data: stats } = useGetStoreStats();
 
@@ -515,9 +515,9 @@ function Home() {
 function Shop() {
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [selectedSize, setSelectedSize] = useState<string>("");
-  const { data: categories } = useGetCategories();
+  const { data: categories } = useGetCategories({ query: { staleTime: 0 } });
   const { data: rawProducts, isLoading } = useListProducts(undefined, {
-    query: { queryKey: getListProductsQueryKey(undefined) },
+    query: { queryKey: getListProductsQueryKey(undefined), staleTime: 0, refetchOnMount: true },
   });
 
   const allProducts = rawProducts as unknown as Product[] | undefined;
