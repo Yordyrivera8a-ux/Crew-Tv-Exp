@@ -8,7 +8,6 @@ import {
   getListProductsQueryKey,
 } from "@workspace/api-client-react";
 
-const CATEGORIES = ["T-Shirts", "Hoodies", "Shorts", "Caps", "Accessories", "Pants", "Hype"];
 const ALL_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 
 interface ProductForm {
@@ -31,7 +30,7 @@ const EMPTY: ProductForm = {
   description: "",
   price: "",
   originalPrice: "",
-  category: "T-Shirts",
+  category: "",
   imageUrl: "",
   sizes: [],
   colors: "",
@@ -62,7 +61,21 @@ export function AdminProductForm() {
   const [loading, setLoading] = useState(!isNew);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [categories, setCategories] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    fetch("/api/products/categories")
+      .then((r) => r.json())
+      .then((cats: string[]) => {
+        const sorted = cats.sort();
+        setCategories(sorted);
+        if (isNew && sorted.length > 0) {
+          setForm((f) => f.category === "" ? { ...f, category: sorted[0] } : f);
+        }
+      })
+      .catch(() => {});
+  }, [isNew]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -238,7 +251,7 @@ export function AdminProductForm() {
               onChange={(e) => set("category", e.target.value)}
               required
             >
-              {CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>

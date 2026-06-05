@@ -85,7 +85,7 @@ router.get("/admin/products", adminAuth, async (req, res) => {
     .select()
     .from(products)
     .where(where)
-    .orderBy(products.createdAt)
+    .orderBy(sql`${products.updatedAt} desc`)
     .limit(parseInt(limit))
     .offset(offset);
 
@@ -171,7 +171,7 @@ router.patch("/admin/products/:id", adminAuth, async (req, res) => {
 
   const [updated] = await db
     .update(products)
-    .set(body)
+    .set({ ...body, updatedAt: new Date() })
     .where(eq(products.id, id))
     .returning();
 

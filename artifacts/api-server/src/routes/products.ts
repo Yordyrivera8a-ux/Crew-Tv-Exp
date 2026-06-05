@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { db, productsTable } from "@workspace/db";
 import {
   ListProductsQueryParams,
@@ -13,6 +13,7 @@ router.get("/products/featured", async (_req, res): Promise<void> => {
     .select()
     .from(productsTable)
     .where(eq(productsTable.featured, true))
+    .orderBy(desc(productsTable.updatedAt))
     .limit(6);
 
   const mapped = products.map((p) => ({
@@ -46,7 +47,7 @@ router.get("/products", async (req, res): Promise<void> => {
     query = query.where(eq(productsTable.featured, parsed.data.featured));
   }
 
-  const products = await query;
+  const products = await query.orderBy(desc(productsTable.updatedAt));
   const mapped = products.map((p) => ({
     ...p,
     price: parseFloat(p.price),
