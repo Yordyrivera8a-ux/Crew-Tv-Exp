@@ -18,6 +18,7 @@ interface ProductForm {
   originalPrice: string;
   category: string;
   imageUrl: string;
+  images: string[];
   sizes: string[];
   colors: string;
   tags: string;
@@ -33,6 +34,7 @@ const EMPTY: ProductForm = {
   originalPrice: "",
   category: "",
   imageUrl: "",
+  images: [],
   sizes: [],
   colors: "",
   tags: "",
@@ -62,8 +64,12 @@ export function AdminProductForm() {
   const [loading, setLoading] = useState(!isNew);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [uploadingExtra, setUploadingExtra] = useState<number | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const extraFileRef1 = useRef<HTMLInputElement>(null);
+  const extraFileRef2 = useRef<HTMLInputElement>(null);
+  const extraRefs = [extraFileRef1, extraFileRef2];
 
   useEffect(() => {
     fetch("/api/products/categories")
@@ -112,8 +118,9 @@ export function AdminProductForm() {
           description: String(p.description ?? ""),
           price: String(p.price ?? ""),
           originalPrice: String(p.originalPrice ?? ""),
-          category: String(p.category ?? "T-Shirts"),
+          category: String(p.category ?? ""),
           imageUrl: String(p.imageUrl ?? ""),
+          images: Array.isArray(p.images) ? (p.images as string[]) : [],
           sizes: Array.isArray(p.sizes) ? (p.sizes as string[]) : [],
           colors: Array.isArray(p.colors) ? (p.colors as string[]).join(", ") : "",
           tags: Array.isArray(p.tags) ? (p.tags as string[]).join(", ") : "",
@@ -127,6 +134,43 @@ export function AdminProductForm() {
 
   const set = (key: keyof ProductForm, value: unknown) =>
     setForm((f) => ({ ...f, [key]: value }));
+
+  const handleExtraImageUpload = async (idx: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingExtra(idx);
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+      const token = localStorage.getItem("crew_admin_token");
+      const r = await fetch("/api/admin/upload", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      if (!r.ok) throw new Error("Upload failed");
+      const d = await r.json() as { url: string };
+      setForm((f) => {
+        const imgs = [...f.images];
+        imgs[idx] = d.url;
+        return { ...f, images: imgs };
+      });
+    } catch {
+      setError("Error al subir la imagen adicional.");
+    } finally {
+      setUploadingExtra(null);
+      const ref = extraRefs[idx];
+      if (ref.current) ref.current.value = "";
+    }
+  };
+
+  const removeExtraImage = (idx: number) => {
+    setForm((f) => {
+      const imgs = [...f.images];
+      imgs.splice(idx, 1);
+      return { ...f, images: imgs };
+    });
+  };
 
   const toggleSize = (size: string) => {
     set("sizes", form.sizes.includes(size)
@@ -151,6 +195,7 @@ export function AdminProductForm() {
         price: form.price,
         originalPrice: form.originalPrice || undefined,
         stockQuantity: form.stockQuantity !== "" ? parseInt(form.stockQuantity, 10) : null,
+        images: form.images.filter(Boolean),
       };
       const r = await adminFetch(
         isNew ? "/admin/products" : `/admin/products/${params.id}`,
@@ -271,63 +316,103 @@ export function AdminProductForm() {
             </select>
           </Field>
 
-          {/* Imagen principal */}
-          <Field label="IMAGEN PRINCIPAL">
-            {/* Hidden file input */}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleImageUpload}
-            />
+          {/* Imágenes */}
+          <Field label="IMÁGENES (HASTA 3)">
+            <div className="grid grid-cols-3 gap-3">
 
-            {/* Upload area */}
-            <div
-              className="border border-dashed border-white/30 hover:border-white/60 transition-colors cursor-pointer flex flex-col items-center justify-center gap-3 py-8 relative"
-              onClick={() => fileInputRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const file = e.dataTransfer.files[0];
-                if (!file) return;
-                const dt = new DataTransfer();
-                dt.items.add(file);
-                if (fileInputRef.current) {
-                  fileInputRef.current.files = dt.files;
-                  fileInputRef.current.dispatchEvent(new Event("change", { bubbles: true }));
-                }
-              }}
-            >
-              {uploading ? (
-                <p className="text-xs tracking-widest text-white/40 animate-pulse">SUBIENDO...</p>
-              ) : form.imageUrl ? (
-                <>
-                  <img
-                    src={form.imageUrl}
-                    alt="preview"
-                    className="w-28 h-28 object-cover"
-                    onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+              {/* Slot 0 — imagen principal */}
+              <div className="flex flex-col gap-1.5">
+                <p className="text-[10px] tracking-widest text-white/30">PRINCIPAL</p>
+                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                <div
+                  className="border border-dashed border-white/30 hover:border-white/60 transition-colors cursor-pointer flex flex-col items-center justify-center gap-2 py-6 relative"
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const file = e.dataTransfer.files[0];
+                    if (!file) return;
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    if (fileInputRef.current) {
+                      fileInputRef.current.files = dt.files;
+                      fileInputRef.current.dispatchEvent(new Event("change", { bubbles: true }));
+                    }
+                  }}
+                >
+                  {uploading ? (
+                    <p className="text-[10px] tracking-widest text-white/40 animate-pulse">SUBIENDO...</p>
+                  ) : form.imageUrl ? (
+                    <>
+                      <img src={form.imageUrl} alt="preview" className="w-20 h-20 object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                      <p className="text-[10px] tracking-widest text-white/30">CAMBIAR</p>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-2xl text-white/20">↑</span>
+                      <p className="text-[10px] tracking-widest text-white/30 text-center">SUBIR</p>
+                    </>
+                  )}
+                </div>
+                {form.imageUrl && (
+                  <button type="button" onClick={() => set("imageUrl", "")} className="text-[10px] tracking-widest text-red-400/60 hover:text-red-400 text-center">✕ QUITAR</button>
+                )}
+              </div>
+
+              {/* Slots 1 y 2 — imágenes adicionales */}
+              {[0, 1].map((idx) => (
+                <div key={idx} className="flex flex-col gap-1.5">
+                  <p className="text-[10px] tracking-widest text-white/30">IMAGEN {idx + 2}</p>
+                  <input
+                    ref={extraRefs[idx]}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleExtraImageUpload(idx, e)}
                   />
-                  <p className="text-xs tracking-widest text-white/40">CLIC PARA CAMBIAR</p>
-                </>
-              ) : (
-                <>
-                  <span className="text-3xl text-white/20">↑</span>
-                  <p className="text-xs tracking-widest text-white/40 text-center">
-                    ARRASTRÁ O TOCÁ PARA SUBIR<br />
-                    <span className="text-white/20">JPG · PNG · WEBP · GIF</span>
-                  </p>
-                </>
-              )}
+                  <div
+                    className="border border-dashed border-white/30 hover:border-white/60 transition-colors cursor-pointer flex flex-col items-center justify-center gap-2 py-6"
+                    onClick={() => extraRefs[idx].current?.click()}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const file = e.dataTransfer.files[0];
+                      if (!file) return;
+                      const dt = new DataTransfer();
+                      dt.items.add(file);
+                      if (extraRefs[idx].current) {
+                        extraRefs[idx].current.files = dt.files;
+                        extraRefs[idx].current.dispatchEvent(new Event("change", { bubbles: true }));
+                      }
+                    }}
+                  >
+                    {uploadingExtra === idx ? (
+                      <p className="text-[10px] tracking-widest text-white/40 animate-pulse">SUBIENDO...</p>
+                    ) : form.images[idx] ? (
+                      <>
+                        <img src={form.images[idx]} alt={`extra ${idx + 1}`} className="w-20 h-20 object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                        <p className="text-[10px] tracking-widest text-white/30">CAMBIAR</p>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-2xl text-white/20">+</span>
+                        <p className="text-[10px] tracking-widest text-white/30 text-center">AGREGAR</p>
+                      </>
+                    )}
+                  </div>
+                  {form.images[idx] && (
+                    <button type="button" onClick={() => removeExtraImage(idx)} className="text-[10px] tracking-widest text-red-400/60 hover:text-red-400 text-center">✕ QUITAR</button>
+                  )}
+                </div>
+              ))}
             </div>
 
-            {/* Manual URL fallback */}
+            {/* URL manual solo para imagen principal */}
             <input
               className={`${inputClass} mt-2`}
               value={form.imageUrl}
               onChange={(e) => set("imageUrl", e.target.value)}
-              placeholder="O pegá una URL directamente..."
+              placeholder="O pegá una URL para la imagen principal..."
             />
           </Field>
 

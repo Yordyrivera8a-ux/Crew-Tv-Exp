@@ -24,6 +24,7 @@ import {
   useGetStoreStats,
   getGetCartQueryKey,
   getGetFeaturedProductsQueryKey,
+  getGetCategoriesQueryKey,
   getListProductsQueryKey,
 } from "@workspace/api-client-react";
 
@@ -515,7 +516,7 @@ function Home() {
 function Shop() {
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [selectedSize, setSelectedSize] = useState<string>("");
-  const { data: categories } = useGetCategories({ query: { staleTime: 0 } });
+  const { data: categories } = useGetCategories({ query: { staleTime: 0, queryKey: getGetCategoriesQueryKey() } });
   const { data: rawProducts, isLoading } = useListProducts(undefined, {
     query: { queryKey: getListProductsQueryKey(undefined), staleTime: 0, refetchOnMount: true },
   });
@@ -853,12 +854,10 @@ function ProductDetailView({ product }: { product: Product }) {
   const [mainImg, setMainImg] = useState(0);
   const [sizeError, setSizeError] = useState(false);
 
-  const allImages =
-    product.images && product.images.length > 0
-      ? product.images
-      : product.imageUrl
-      ? [product.imageUrl]
-      : [];
+  const allImages = [
+    product.imageUrl,
+    ...(product.images ?? []),
+  ].filter((u): u is string => Boolean(u));
 
   const hasSizes = product.sizes && product.sizes.length > 0;
   const hasColors = product.colors && product.colors.length > 0;
