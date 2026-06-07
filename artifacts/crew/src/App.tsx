@@ -1777,9 +1777,11 @@ function App() {
   useEffect(() => {
     if (isAdmin || isLogin) return;
     const audio = new Audio(`${import.meta.env.BASE_URL}intro.mp3`);
-    audio.loop = true;
+    audio.loop = false;
     audio.volume = 0.65;
     audioRef.current = audio;
+    // When the intro ends, mark as done (no music after — clean silence)
+    audio.addEventListener("ended", () => setAudioPlaying(false));
     // Try immediate autoplay (works if user already interacted)
     audio.play().then(() => setAudioPlaying(true)).catch(() => {});
     return () => { audio.pause(); audioRef.current = null; };
