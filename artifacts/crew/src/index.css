@@ -376,6 +376,18 @@ button, .btn {
   background: #e5e5e5;
 }
 
+/* ─── CATALOG CTA ────────────────────────────────── */
+@keyframes catalog-glow {
+  0%, 100% { box-shadow: 0 0 0px rgba(255,255,255,0); }
+  50%       { box-shadow: 0 0 20px rgba(255,255,255,0.22), 0 0 40px rgba(255,255,255,0.07); }
+}
+@keyframes catalog-glow-light {
+  0%, 100% { box-shadow: 0 0 0px rgba(0,0,0,0); }
+  50%       { box-shadow: 0 0 18px rgba(0,0,0,0.15), 0 0 36px rgba(0,0,0,0.05); }
+}
+.catalog-cta-dark  { animation: catalog-glow       3.6s ease-in-out infinite; }
+.catalog-cta-light { animation: catalog-glow-light 3.6s ease-in-out infinite; }
+
 /* ─── ANNOUNCE BANNER ─────────────────────────────── */
 .announce-banner {
   position: relative;

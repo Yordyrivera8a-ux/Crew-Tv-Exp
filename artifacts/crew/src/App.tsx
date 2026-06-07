@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Switch, Route, Router as WouterRouter, Link, useLocation, Redirect } from "wouter";
 import { useAdminAuth } from "@/hooks/use-admin-auth";
 import { AdminLogin } from "@/pages/admin/login";
@@ -194,6 +194,115 @@ function ProductCard({ p, size = "md" }: { p: Product; size?: "sm" | "md" }) {
   );
 }
 
+/* ─── SCRAMBLE CATALOG BUTTON ──────────────────────────────── */
+function ScrambleCatalogButton({
+  href,
+  label,
+  className = "",
+  variant = "dark",
+  onHoverChange,
+}: {
+  href: string;
+  label: string;
+  className?: string;
+  variant?: "dark" | "light";
+  onHoverChange?: (h: boolean) => void;
+}) {
+  const btnRef = useRef<HTMLAnchorElement>(null);
+  const [text, setText] = useState(label);
+  const [hovered, setHovered] = useState(false);
+  const [clicked, setClicked] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const idleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789█▓░×—·";
+
+  const scramble = (target: string, onDone?: () => void) => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    let step = 0;
+    const printable = target.replace(/ /g, "").length;
+    const steps = printable * 4;
+    timerRef.current = setInterval(() => {
+      setText(
+        target.split("").map((ch, i) => {
+          if (ch === " " || ch === "—" || ch === "·") return ch;
+          if (i < Math.floor(step / 4)) return ch;
+          return CHARS[Math.floor(Math.random() * CHARS.length)];
+        }).join("")
+      );
+      step++;
+      if (step > steps) {
+        clearInterval(timerRef.current!);
+        setText(target);
+        onDone?.();
+      }
+    }, 22);
+  };
+
+  useEffect(() => {
+    setText(label);
+  }, [label]);
+
+  useEffect(() => {
+    const schedule = () => {
+      idleRef.current = setTimeout(() => {
+        if (!hovered) scramble(label, schedule);
+        else schedule();
+      }, 4500);
+    };
+    schedule();
+    return () => {
+      if (idleRef.current) clearTimeout(idleRef.current);
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [hovered, label]);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!btnRef.current) return;
+    const r = btnRef.current.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width - 0.5) * 16;
+    const y = ((e.clientY - r.top) / r.height - 0.5) * 9;
+    btnRef.current.style.transform = `translate(${x}px, ${y}px) scale(1.06)`;
+  };
+
+  const handleMouseLeave = () => {
+    setHovered(false);
+    onHoverChange?.(false);
+    if (timerRef.current) clearInterval(timerRef.current);
+    setText(label);
+    if (btnRef.current) btnRef.current.style.transform = "";
+  };
+
+  const isDark = variant === "dark";
+
+  return (
+    <a
+      ref={btnRef}
+      href={href}
+      className={`${isDark ? "catalog-cta-dark" : "catalog-cta-light"} relative inline-flex items-center justify-center overflow-visible select-none ${className}`}
+      style={{ transition: "transform 0.15s cubic-bezier(0.23,1,0.32,1)", fontFamily: "'Space Mono', monospace" }}
+      onMouseEnter={() => { setHovered(true); onHoverChange?.(true); scramble(label); }}
+      onMouseLeave={handleMouseLeave}
+      onMouseMove={handleMouseMove}
+      onClick={() => { setClicked(true); setTimeout(() => setClicked(false), 500); }}
+    >
+      <span className={`relative flex items-center justify-center px-10 py-3 text-xs tracking-[0.5em] uppercase font-bold border overflow-hidden transition-colors duration-200 ${isDark ? "border-white text-white" : "border-foreground text-foreground"}`}>
+        <span className={`absolute inset-0 transition-transform duration-300 ease-out origin-left ${hovered ? "scale-x-100" : "scale-x-0"} ${isDark ? "bg-white" : "bg-foreground"}`} />
+        {clicked && <span className={`absolute inset-0 animate-ping rounded-none ${isDark ? "bg-white/20" : "bg-foreground/20"}`} />}
+        <span className={`relative z-10 transition-colors duration-200 ${hovered ? (isDark ? "text-black" : "text-background") : ""}`}>{text}</span>
+      </span>
+      {/* Corner brackets */}
+      {(["tl","tr","bl","br"] as const).map((c) => (
+        <span key={c} className={`absolute w-3 h-3 border-2 transition-all duration-300 pointer-events-none ${isDark ? "border-white" : "border-foreground"} ${
+          c === "tl" ? `top-0 left-0 border-r-0 border-b-0 ${hovered ? "-translate-x-2 -translate-y-2 opacity-100" : "opacity-0"}` :
+          c === "tr" ? `top-0 right-0 border-l-0 border-b-0 ${hovered ? "translate-x-2 -translate-y-2 opacity-100" : "opacity-0"}` :
+          c === "bl" ? `bottom-0 left-0 border-r-0 border-t-0 ${hovered ? "-translate-x-2 translate-y-2 opacity-100" : "opacity-0"}` :
+                       `bottom-0 right-0 border-l-0 border-t-0 ${hovered ? "translate-x-2 translate-y-2 opacity-100" : "opacity-0"}`
+        }`} />
+      ))}
+    </a>
+  );
+}
+
 /* ─── HERO BANNER ──────────────────────────────────────────── */
 const CATALOG_HINTS = [
   "HOODIES · CAPS · SHORTS",
@@ -267,21 +376,11 @@ function HeroBanner({ stats }: { stats: StoreStats | undefined }) {
             </div>
           </div>
 
-          <Link
+          <ScrambleCatalogButton
             href="/shop"
-            className="relative bg-black text-white px-8 py-3 text-xs tracking-[0.4em] uppercase font-bold transition-all duration-200 hover:px-10 hover:tracking-[0.6em] border border-transparent hover:border-white/30 overflow-hidden"
-            onMouseEnter={() => { setCatalogHover(true); setHintIdx(0); }}
-            onMouseLeave={() => setCatalogHover(false)}
-            onClick={() => { setCatalogClicked(true); setTimeout(() => setCatalogClicked(false), 600); }}
-          >
-            {/* Flash ripple on click */}
-            {catalogClicked && (
-              <span className="absolute inset-0 bg-white/20 animate-ping rounded-none" />
-            )}
-            {stats?.totalProducts
-              ? `${stats.totalProducts} PIEZAS — VER TODO`
-              : "VER CATÁLOGO"}
-          </Link>
+            label={stats?.totalProducts ? `${stats.totalProducts} PIEZAS — VER TODO` : "VER CATÁLOGO"}
+            onHoverChange={(h) => { setCatalogHover(h); if (h) setHintIdx(0); }}
+          />
 
           {/* Stock urgency tag */}
           <div
@@ -363,12 +462,7 @@ function Home() {
           SHOWROOM PRIVADO — PIEZAS SELECCIONADAS
         </p>
         <div className="flex gap-4 mt-6 flex-wrap justify-center">
-          <Link
-            href="/shop"
-            className="border border-foreground px-10 py-3 text-xs tracking-[0.4em] uppercase hover:bg-foreground hover:text-background transition-colors"
-          >
-            VER CATÁLOGO
-          </Link>
+          <ScrambleCatalogButton href="/shop" label="VER CATÁLOGO" variant="light" />
           <a
             href={WA_LINK}
             target="_blank"
@@ -818,12 +912,7 @@ function ShowroomPage() {
             </svg>
             ESCRIBIRNOS
           </a>
-          <Link
-            href="/shop"
-            className="border border-border px-10 py-4 text-xs tracking-[0.4em] uppercase text-muted-foreground hover:border-foreground hover:text-foreground transition-colors text-center"
-          >
-            VER CATÁLOGO
-          </Link>
+          <ScrambleCatalogButton href="/shop" label="VER CATÁLOGO" variant="light" />
         </div>
       </div>
     </div>
