@@ -97,6 +97,36 @@ function ProductDetailById({ params }: { params: { id: string } }) {
   return <ProductDetailView product={data} />;
 }
 
+/* ─── AUDIO BANNER ─────────────────────────────────────────── */
+function AudioBanner({ playing, muted, onActivate, onToggle }: {
+  playing: boolean;
+  muted: boolean;
+  onActivate: () => void;
+  onToggle: () => void;
+}) {
+  if (playing) {
+    return (
+      <button
+        onClick={onToggle}
+        className="fixed top-3 right-3 z-[9999] flex items-center gap-2 bg-black/85 border border-white/20 px-3 py-1.5 text-[10px] tracking-[0.25em] font-mono text-white/60 hover:text-white hover:border-white/50 transition-all backdrop-blur-sm cursor-pointer select-none"
+      >
+        <span className={`inline-block w-1.5 h-1.5 rounded-full ${muted ? "bg-white/30" : "bg-white animate-pulse"}`} />
+        {muted ? "ACTIVAR AUDIO" : "SILENCIAR"}
+      </button>
+    );
+  }
+  return (
+    <div
+      onClick={onActivate}
+      className="audio-activate-bar fixed top-0 left-0 right-0 z-[9999] w-full flex items-center justify-center gap-4 py-2 bg-black/95 border-b border-white/15 text-[10px] font-mono tracking-[0.4em] uppercase text-white/70 hover:text-white hover:bg-black transition-colors cursor-pointer select-none backdrop-blur-sm"
+    >
+      <span className="inline-block w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+      ARTAN SONANDO — TOCA PARA ACTIVAR
+      <span className="text-white/35 ml-2">▶ UNMUTE</span>
+    </div>
+  );
+}
+
 /* ─── BOOT SCREEN ─────────────────────────────────────────── */
 function BootScreen({ onDone }: { onDone: () => void }) {
   const [lines, setLines] = useState<string[]>([]);
@@ -275,31 +305,45 @@ function ScrambleCatalogButton({
   const isDark = variant === "dark";
 
   return (
-    <a
-      ref={btnRef}
-      href={href}
-      className={`${isDark ? "catalog-cta-dark" : "catalog-cta-light"} relative inline-flex items-center justify-center overflow-visible select-none ${className}`}
-      style={{ transition: "transform 0.15s cubic-bezier(0.23,1,0.32,1)", fontFamily: "'Space Mono', monospace" }}
-      onMouseEnter={() => { setHovered(true); onHoverChange?.(true); scramble(label); }}
-      onMouseLeave={handleMouseLeave}
-      onMouseMove={handleMouseMove}
-      onClick={() => { setClicked(true); setTimeout(() => setClicked(false), 500); }}
-    >
-      <span className={`relative flex items-center justify-center px-10 py-3 text-xs tracking-[0.5em] uppercase font-bold border overflow-hidden transition-colors duration-200 ${isDark ? "border-white text-white" : "border-foreground text-foreground"}`}>
-        <span className={`absolute inset-0 transition-transform duration-300 ease-out origin-left ${hovered ? "scale-x-100" : "scale-x-0"} ${isDark ? "bg-white" : "bg-foreground"}`} />
-        {clicked && <span className={`absolute inset-0 animate-ping rounded-none ${isDark ? "bg-white/20" : "bg-foreground/20"}`} />}
-        <span className={`relative z-10 transition-colors duration-200 ${hovered ? (isDark ? "text-black" : "text-background") : ""}`}>{text}</span>
-      </span>
-      {/* Corner brackets */}
-      {(["tl","tr","bl","br"] as const).map((c) => (
-        <span key={c} className={`absolute w-3 h-3 border-2 transition-all duration-300 pointer-events-none ${isDark ? "border-white" : "border-foreground"} ${
-          c === "tl" ? `top-0 left-0 border-r-0 border-b-0 ${hovered ? "-translate-x-2 -translate-y-2 opacity-100" : "opacity-0"}` :
-          c === "tr" ? `top-0 right-0 border-l-0 border-b-0 ${hovered ? "translate-x-2 -translate-y-2 opacity-100" : "opacity-0"}` :
-          c === "bl" ? `bottom-0 left-0 border-r-0 border-t-0 ${hovered ? "-translate-x-2 translate-y-2 opacity-100" : "opacity-0"}` :
-                       `bottom-0 right-0 border-l-0 border-t-0 ${hovered ? "translate-x-2 translate-y-2 opacity-100" : "opacity-0"}`
-        }`} />
-      ))}
-    </a>
+    <span className="relative inline-flex flex-col items-center gap-2">
+      <a
+        ref={btnRef}
+        href={href}
+        className={`${isDark ? "catalog-cta-dark" : "catalog-cta-light"} relative inline-flex items-center justify-center overflow-visible select-none ${className}`}
+        style={{ transition: "transform 0.15s cubic-bezier(0.23,1,0.32,1)", fontFamily: "'Space Mono', monospace" }}
+        onMouseEnter={() => { setHovered(true); onHoverChange?.(true); scramble(label); }}
+        onMouseLeave={handleMouseLeave}
+        onMouseMove={handleMouseMove}
+        onClick={() => { setClicked(true); setTimeout(() => setClicked(false), 500); }}
+      >
+        {/* Pulsing rings — dark variant only */}
+        {isDark && <span className="catalog-ring" aria-hidden />}
+        {isDark && <span className="catalog-ring catalog-ring-delay" aria-hidden />}
+
+        <span className={`relative flex items-center justify-center ${isDark ? "px-12 py-4" : "px-10 py-3"} text-xs tracking-[0.55em] uppercase font-bold border overflow-hidden transition-colors duration-200 ${isDark ? "border-white text-white" : "border-foreground text-foreground"}`}>
+          {isDark && <span className="catalog-scan-line" aria-hidden />}
+          <span className={`absolute inset-0 transition-transform duration-300 ease-out origin-left ${hovered ? "scale-x-100" : "scale-x-0"} ${isDark ? "bg-white" : "bg-foreground"}`} />
+          {clicked && <span className={`absolute inset-0 animate-ping rounded-none ${isDark ? "bg-white/20" : "bg-foreground/20"}`} />}
+          <span className={`relative z-10 transition-colors duration-200 ${hovered ? (isDark ? "text-black" : "text-background") : ""}`}>{text}</span>
+        </span>
+
+        {/* Corner brackets */}
+        {(["tl","tr","bl","br"] as const).map((c) => (
+          <span key={c} className={`absolute w-3 h-3 border-2 transition-all duration-300 pointer-events-none ${isDark ? "border-white" : "border-foreground"} ${
+            c === "tl" ? `top-0 left-0 border-r-0 border-b-0 ${hovered ? "-translate-x-2 -translate-y-2 opacity-100" : "opacity-0"}` :
+            c === "tr" ? `top-0 right-0 border-l-0 border-b-0 ${hovered ? "translate-x-2 -translate-y-2 opacity-100" : "opacity-0"}` :
+            c === "bl" ? `bottom-0 left-0 border-r-0 border-t-0 ${hovered ? "-translate-x-2 translate-y-2 opacity-100" : "opacity-0"}` :
+                         `bottom-0 right-0 border-l-0 border-t-0 ${hovered ? "translate-x-2 translate-y-2 opacity-100" : "opacity-0"}`
+          }`} />
+        ))}
+      </a>
+      {/* Urgency text — dark only */}
+      {isDark && (
+        <span className={`text-[9px] tracking-[0.3em] font-mono uppercase transition-all duration-500 pointer-events-none select-none ${hovered ? "opacity-100 text-white" : "opacity-40 text-white/60"}`}>
+          STOCK LIMITADO · TOCAR PARA EXPLORAR
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -1725,6 +1769,43 @@ function App() {
     () => !isAdmin && !sessionStorage.getItem("crew_booted")
   );
 
+  // ── Audio ──────────────────────────────────────────────
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [audioMuted, setAudioMuted] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (isAdmin || isLogin) return;
+    const audio = new Audio(`${import.meta.env.BASE_URL}intro.mp3`);
+    audio.loop = true;
+    audio.volume = 0.65;
+    audioRef.current = audio;
+    // Try immediate autoplay (works if user already interacted)
+    audio.play().then(() => setAudioPlaying(true)).catch(() => {});
+    return () => { audio.pause(); audioRef.current = null; };
+  }, []);
+
+  // Unlock on first click anywhere if autoplay was blocked
+  useEffect(() => {
+    if (isAdmin || isLogin || audioPlaying) return;
+    const unlock = () => {
+      audioRef.current?.play().then(() => setAudioPlaying(true)).catch(() => {});
+    };
+    document.addEventListener("click", unlock, { once: true });
+    return () => document.removeEventListener("click", unlock);
+  }, [audioPlaying]);
+
+  const toggleMute = () => {
+    if (audioRef.current) {
+      audioRef.current.muted = !audioRef.current.muted;
+      setAudioMuted((m) => !m);
+    }
+  };
+
+  const activateAudio = () => {
+    audioRef.current?.play().then(() => setAudioPlaying(true)).catch(() => {});
+  };
+
   // Render login completely isolated — no router, no context, no shared state.
   // This prevents any re-render from the component tree causing input focus loss.
   if (isLogin) {
@@ -1735,6 +1816,14 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={base}>
+          {!isAdmin && (
+            <AudioBanner
+              playing={audioPlaying}
+              muted={audioMuted}
+              onActivate={activateAudio}
+              onToggle={toggleMute}
+            />
+          )}
           {booting && (
             <BootScreen
               onDone={() => {

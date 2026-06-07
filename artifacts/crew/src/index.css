@@ -379,14 +379,57 @@ button, .btn {
 /* ─── CATALOG CTA ────────────────────────────────── */
 @keyframes catalog-glow {
   0%, 100% { box-shadow: 0 0 0px rgba(255,255,255,0); }
-  50%       { box-shadow: 0 0 20px rgba(255,255,255,0.22), 0 0 40px rgba(255,255,255,0.07); }
+  35%       { box-shadow: 0 0 30px rgba(255,255,255,0.55), 0 0 60px rgba(255,255,255,0.2), 0 0 100px rgba(255,255,255,0.08); }
+  65%       { box-shadow: 0 0 18px rgba(255,255,255,0.3), 0 0 40px rgba(255,255,255,0.1); }
 }
 @keyframes catalog-glow-light {
   0%, 100% { box-shadow: 0 0 0px rgba(0,0,0,0); }
   50%       { box-shadow: 0 0 18px rgba(0,0,0,0.15), 0 0 36px rgba(0,0,0,0.05); }
 }
-.catalog-cta-dark  { animation: catalog-glow       3.6s ease-in-out infinite; }
+@keyframes catalog-scan {
+  0%   { left: -40%; opacity: 0; }
+  8%   { opacity: 1; }
+  92%  { opacity: 1; }
+  100% { left: 130%; opacity: 0; }
+}
+@keyframes catalog-ring {
+  0%   { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+.catalog-cta-dark  { animation: catalog-glow 2.2s ease-in-out infinite; }
 .catalog-cta-light { animation: catalog-glow-light 3.6s ease-in-out infinite; }
+
+.catalog-scan-line {
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 28%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
+  animation: catalog-scan 4s ease-in-out infinite;
+  z-index: 5;
+  pointer-events: none;
+}
+.catalog-ring {
+  position: absolute;
+  inset: -5px;
+  border: 1px solid rgba(255,255,255,0.55);
+  animation: catalog-ring 2.2s ease-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+.catalog-ring-delay {
+  animation-delay: 1.1s;
+}
+
+/* ─── AUDIO BANNER ────────────────────────────────── */
+@keyframes audio-pulse {
+  0%, 100% { opacity: 0.6; }
+  50%       { opacity: 1; }
+}
+.audio-activate-bar {
+  animation: audio-pulse 2s ease-in-out infinite;
+}
 
 /* ─── ANNOUNCE BANNER ─────────────────────────────── */
 .announce-banner {
