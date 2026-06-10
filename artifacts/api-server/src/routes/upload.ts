@@ -25,11 +25,12 @@ const upload = multer({
   storage,
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
-    if (allowed.includes(file.mimetype)) {
+    // Accept any image/* MIME type (covers jpeg, png, webp, gif, avif, heic, heif, etc.)
+    // Also accept application/octet-stream since some browsers/phones send this for images
+    if (file.mimetype.startsWith("image/") || file.mimetype === "application/octet-stream") {
       cb(null, true);
     } else {
-      cb(new Error("Tipo de archivo no permitido. Usá JPG, PNG, WebP o GIF."));
+      cb(new Error("Solo se permiten archivos de imagen."));
     }
   },
 });
