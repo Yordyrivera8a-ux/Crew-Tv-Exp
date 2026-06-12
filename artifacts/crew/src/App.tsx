@@ -1770,28 +1770,37 @@ function App() {
   );
 
   // ── Audio ──────────────────────────────────────────────
+  // Only play once per browser session — never repeat on refresh
+  const audioAlreadyPlayed = !isAdmin && !isLogin && !!sessionStorage.getItem("crew_audio_played");
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioMuted, setAudioMuted] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
-    if (isAdmin || isLogin) return;
+    if (isAdmin || isLogin || audioAlreadyPlayed) return;
     const audio = new Audio(`${import.meta.env.BASE_URL}intro.mp3`);
     audio.loop = false;
     audio.volume = 0.65;
     audioRef.current = audio;
-    // When the intro ends, mark as done (no music after — clean silence)
-    audio.addEventListener("ended", () => setAudioPlaying(false));
-    // Try immediate autoplay (works if user already interacted)
-    audio.play().then(() => setAudioPlaying(true)).catch(() => {});
+    audio.addEventListener("ended", () => {
+      setAudioPlaying(false);
+      sessionStorage.setItem("crew_audio_played", "1");
+    });
+    audio.play().then(() => {
+      setAudioPlaying(true);
+      sessionStorage.setItem("crew_audio_played", "1");
+    }).catch(() => {});
     return () => { audio.pause(); audioRef.current = null; };
   }, []);
 
-  // Unlock on first click anywhere if autoplay was blocked
+  // Unlock on first click if autoplay was blocked — but only if not already played
   useEffect(() => {
-    if (isAdmin || isLogin || audioPlaying) return;
+    if (isAdmin || isLogin || audioPlaying || audioAlreadyPlayed) return;
     const unlock = () => {
-      audioRef.current?.play().then(() => setAudioPlaying(true)).catch(() => {});
+      audioRef.current?.play().then(() => {
+        setAudioPlaying(true);
+        sessionStorage.setItem("crew_audio_played", "1");
+      }).catch(() => {});
     };
     document.addEventListener("click", unlock, { once: true });
     return () => document.removeEventListener("click", unlock);
@@ -1805,7 +1814,11 @@ function App() {
   };
 
   const activateAudio = () => {
-    audioRef.current?.play().then(() => setAudioPlaying(true)).catch(() => {});
+    if (audioAlreadyPlayed) return;
+    audioRef.current?.play().then(() => {
+      setAudioPlaying(true);
+      sessionStorage.setItem("crew_audio_played", "1");
+    }).catch(() => {});
   };
 
   // Render login completely isolated — no router, no context, no shared state.
@@ -1818,7 +1831,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={base}>
-          {!isAdmin && (
+          {!isAdmin && !audioAlreadyPlayed && (
             <AudioBanner
               playing={audioPlaying}
               muted={audioMuted}
