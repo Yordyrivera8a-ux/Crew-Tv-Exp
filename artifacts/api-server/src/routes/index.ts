@@ -8,6 +8,7 @@ import shopifyRouter from "./shopify";
 import adminRouter from "./admin";
 import uploadRouter from "./upload";
 import eventsRouter from "./events";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(paymentsRouter);
 router.use(adminRouter);
 router.use(uploadRouter);
 router.use(eventsRouter);
+router.use(storageRouter);
 
 export default router;

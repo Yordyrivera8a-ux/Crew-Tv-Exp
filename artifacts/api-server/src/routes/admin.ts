@@ -102,7 +102,7 @@ router.get("/admin/products/:id", adminAuth, async (req, res) => {
   const [product] = await db
     .select()
     .from(products)
-    .where(eq(products.id, parseInt(req.params.id)));
+    .where(eq(products.id, parseInt(String(req.params.id))));
   if (!product) {
     res.status(404).json({ error: "Producto no encontrado" });
     return;
@@ -152,7 +152,7 @@ router.post("/admin/products", adminAuth, async (req, res) => {
 
 /* ─── UPDATE PRODUCT ────────────────────────────────────── */
 router.patch("/admin/products/:id", adminAuth, async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   const body = req.body as Partial<{
     name: string;
     description: string;
@@ -184,7 +184,7 @@ router.patch("/admin/products/:id", adminAuth, async (req, res) => {
 
 /* ─── DELETE PRODUCT ────────────────────────────────────── */
 router.delete("/admin/products/:id", adminAuth, async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(String(req.params.id));
   await db.delete(products).where(eq(products.id, id));
   res.json({ ok: true });
 });
