@@ -8,12 +8,16 @@ const objectStorageService = new ObjectStorageService();
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: 50 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (file.mimetype.startsWith("image/") || file.mimetype === "application/octet-stream") {
+    if (
+      file.mimetype.startsWith("image/") ||
+      file.mimetype.startsWith("video/") ||
+      file.mimetype === "application/octet-stream"
+    ) {
       cb(null, true);
     } else {
-      cb(new Error("Solo se permiten archivos de imagen."));
+      cb(new Error("Solo se permiten archivos de imagen o video."));
     }
   },
 });
@@ -39,7 +43,7 @@ router.post(
 
       if (!uploadRes.ok) {
         req.log.error({ status: uploadRes.status }, "GCS upload failed");
-        res.status(500).json({ error: "Error al subir la imagen." });
+        res.status(500).json({ error: "Error al subir el archivo." });
         return;
       }
 
@@ -47,7 +51,7 @@ router.post(
       res.json({ url });
     } catch (err) {
       req.log.error({ err }, "Upload to object storage failed");
-      res.status(500).json({ error: "Error al subir la imagen." });
+      res.status(500).json({ error: "Error al subir el archivo." });
     }
   }
 );
