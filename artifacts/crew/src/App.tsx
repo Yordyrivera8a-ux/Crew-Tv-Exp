@@ -559,7 +559,7 @@ function Home() {
             {
               n: "02",
               title: "PIEZAS EXCLUSIVAS",
-              desc: "Stock limitado de marcas que no encontrás en ningún otro lugar de Colombia.",
+              desc: "Merch con stock ilimitado de marcas en tendencia global, prendas top.",
             },
             {
               n: "03",
