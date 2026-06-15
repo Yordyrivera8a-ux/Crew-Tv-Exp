@@ -35,6 +35,7 @@ export function MusicPlayer() {
   const [finished, setFinished] = useState(false);
   const playerRef = useRef<YTPlayer | null>(null);
   const trackIdxRef = useRef(trackIdx);
+  const unlockedRef = useRef(false);
   trackIdxRef.current = trackIdx;
 
   useEffect(() => {
@@ -69,9 +70,17 @@ export function MusicPlayer() {
             } else if (event.data === window.YT.PlayerState.PAUSED) {
               setPlaying(false);
             } else if (event.data === window.YT.PlayerState.ENDED) {
-              // After the FIRST track ends, stop — no looping
-              setPlaying(false);
-              setFinished(true);
+              const currentIdx = trackIdxRef.current;
+              const nextIdx = currentIdx + 1;
+              if (nextIdx < TRACKS.length) {
+                setTrackIdx(nextIdx);
+                trackIdxRef.current = nextIdx;
+                playerRef.current?.loadVideoById(TRACKS[nextIdx].videoId);
+                setPlaying(true);
+              } else {
+                setPlaying(false);
+                setFinished(true);
+              }
             }
           },
         },
@@ -96,10 +105,36 @@ export function MusicPlayer() {
     };
   }, []);
 
-  // Listen for the intro.mp3 ending → unmute automatically
+  // Desmuta en el primer toque/click del usuario — sin necesidad de botón explícito
+  useEffect(() => {
+    const unlock = () => {
+      if (unlockedRef.current) return;
+      unlockedRef.current = true;
+      if (playerRef.current) {
+        playerRef.current.unMute();
+        playerRef.current.setVolume(70);
+        setMuted(false);
+      }
+      document.removeEventListener("click", unlock, true);
+      document.removeEventListener("touchstart", unlock, true);
+      document.removeEventListener("keydown", unlock, true);
+    };
+    document.addEventListener("click", unlock, true);
+    document.addEventListener("touchstart", unlock, true);
+    document.addEventListener("keydown", unlock, true);
+    return () => {
+      document.removeEventListener("click", unlock, true);
+      document.removeEventListener("touchstart", unlock, true);
+      document.removeEventListener("keydown", unlock, true);
+    };
+  }, []);
+
+  // También escucha crew:intro-ended por compatibilidad con el banner de intro
   useEffect(() => {
     const handler = () => {
-      if (playerRef.current && muted) {
+      if (unlockedRef.current) return;
+      unlockedRef.current = true;
+      if (playerRef.current) {
         playerRef.current.unMute();
         playerRef.current.setVolume(70);
         setMuted(false);
@@ -107,7 +142,7 @@ export function MusicPlayer() {
     };
     document.addEventListener("crew:intro-ended", handler);
     return () => document.removeEventListener("crew:intro-ended", handler);
-  }, [muted]);
+  }, []);
 
   const toggleMute = () => {
     if (!playerRef.current) return;
@@ -115,6 +150,7 @@ export function MusicPlayer() {
       playerRef.current.unMute();
       playerRef.current.setVolume(70);
       setMuted(false);
+      unlockedRef.current = true;
     } else {
       playerRef.current.mute();
       setMuted(true);
@@ -127,14 +163,17 @@ export function MusicPlayer() {
       playerRef.current.pauseVideo();
     } else {
       playerRef.current.playVideo();
+      setFinished(false);
     }
   };
 
   const skipTrack = (dir: 1 | -1) => {
     const next = (trackIdx + dir + TRACKS.length) % TRACKS.length;
     setTrackIdx(next);
+    trackIdxRef.current = next;
     playerRef.current?.loadVideoById(TRACKS[next].videoId);
     setPlaying(true);
+    setFinished(false);
   };
 
   const track = TRACKS[trackIdx];
@@ -201,7 +240,7 @@ export function MusicPlayer() {
               {TRACKS.map((t, i) => (
                 <button
                   key={i}
-                  onClick={() => { setTrackIdx(i); playerRef.current?.loadVideoById(t.videoId); setPlaying(true); }}
+                  onClick={() => { setTrackIdx(i); trackIdxRef.current = i; playerRef.current?.loadVideoById(t.videoId); setPlaying(true); setFinished(false); }}
                   className={`text-left text-xs tracking-widest py-1 transition-colors ${
                     i === trackIdx ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                   }`}
@@ -222,7 +261,7 @@ export function MusicPlayer() {
             <span /><span /><span /><span />
           </span>
           <span className="text-xs tracking-[0.2em] uppercase leading-none">
-            {playing ? track.title : "CREW RADIO"}
+            {finished ? "CREW RADIO" : playing ? track.title : "CREW RADIO"}
           </span>
         </button>
       </div>
