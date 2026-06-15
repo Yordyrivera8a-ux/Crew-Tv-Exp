@@ -98,6 +98,7 @@ router.post("/cart/items", async (req, res): Promise<void> => {
 
   const existing = allItems.find(
     (i) =>
+      i.productName === parsed.data.productName &&
       i.shopifyVariantId === (parsed.data.shopifyVariantId ?? null) &&
       i.shopifyProductId === (parsed.data.shopifyProductId ?? null) &&
       i.size === (parsed.data.size ?? null) &&

@@ -147,9 +147,9 @@ function BootScreen({ onDone }: { onDone: () => void }) {
         i++;
       } else {
         clearInterval(interval);
-        setTimeout(onDone, 500);
+        setTimeout(onDone, 150);
       }
-    }, 220);
+    }, 70);
     return () => clearInterval(interval);
   }, []);
 
