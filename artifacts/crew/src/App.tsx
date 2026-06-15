@@ -1420,10 +1420,10 @@ function CartPage() {
                 href={buildWaOrderLink(waMsg)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-3 bg-[#25D366] text-white px-8 py-4 text-sm tracking-[0.3em] uppercase font-bold hover:bg-[#1ebe5d] transition-colors"
+                className="flex items-center justify-center gap-3 bg-[#25D366] text-white px-8 py-5 text-sm tracking-[0.25em] uppercase font-bold hover:bg-[#1ebe5d] transition-colors"
               >
-                <WaIcon size={18} />
-                PEDIR POR WHATSAPP
+                <WaIcon size={20} />
+                QUIERO ADQUIRIR ESTA MERCH
               </a>
             );
           })()}
@@ -1785,6 +1785,8 @@ function App() {
     audio.addEventListener("ended", () => {
       setAudioPlaying(false);
       sessionStorage.setItem("crew_audio_played", "1");
+      // Signal MusicPlayer to unmute the background voice/music
+      document.dispatchEvent(new CustomEvent("crew:intro-ended"));
     });
     audio.play().then(() => {
       setAudioPlaying(true);

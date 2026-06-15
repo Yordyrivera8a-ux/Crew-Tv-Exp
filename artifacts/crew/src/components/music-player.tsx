@@ -32,6 +32,7 @@ export function MusicPlayer() {
   const [muted, setMuted] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [ready, setReady] = useState(false);
+  const [finished, setFinished] = useState(false);
   const playerRef = useRef<YTPlayer | null>(null);
   const trackIdxRef = useRef(trackIdx);
   trackIdxRef.current = trackIdx;
@@ -68,9 +69,9 @@ export function MusicPlayer() {
             } else if (event.data === window.YT.PlayerState.PAUSED) {
               setPlaying(false);
             } else if (event.data === window.YT.PlayerState.ENDED) {
-              const next = (trackIdxRef.current + 1) % TRACKS.length;
-              setTrackIdx(next);
-              playerRef.current?.loadVideoById(TRACKS[next].videoId);
+              // After the FIRST track ends, stop — no looping
+              setPlaying(false);
+              setFinished(true);
             }
           },
         },
@@ -94,6 +95,19 @@ export function MusicPlayer() {
       playerRef.current?.destroy();
     };
   }, []);
+
+  // Listen for the intro.mp3 ending → unmute automatically
+  useEffect(() => {
+    const handler = () => {
+      if (playerRef.current && muted) {
+        playerRef.current.unMute();
+        playerRef.current.setVolume(70);
+        setMuted(false);
+      }
+    };
+    document.addEventListener("crew:intro-ended", handler);
+    return () => document.removeEventListener("crew:intro-ended", handler);
+  }, [muted]);
 
   const toggleMute = () => {
     if (!playerRef.current) return;
@@ -142,20 +156,6 @@ export function MusicPlayer() {
       >
         <div id="yt-player-container" />
       </div>
-
-      {/* UNMUTE PROMPT — shown prominently while muted */}
-      {ready && muted && (
-        <button
-          onClick={toggleMute}
-          className="music-unmute-banner"
-        >
-          <span className="music-bars active">
-            <span /><span /><span /><span />
-          </span>
-          <span>ARTAN SONANDO — TOCA PARA ACTIVAR</span>
-          <span style={{ opacity: 0.5, fontSize: "0.55rem" }}>▶ UNMUTE</span>
-        </button>
-      )}
 
       <div className="music-player-float">
         {/* EXPANDED PANEL */}
