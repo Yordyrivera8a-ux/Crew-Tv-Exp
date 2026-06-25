@@ -57,10 +57,19 @@ router.get("/products", async (req, res): Promise<void> => {
 });
 
 router.get("/products/handle/:handle", async (req, res): Promise<void> => {
-  const id = parseInt(req.params.handle, 10);
-  if (isNaN(id)) { res.status(404).json({ error: "Product not found" }); return; }
+  const handle = req.params.handle;
 
-  const [product] = await db.select().from(productsTable).where(eq(productsTable.id, id));
+  // Try lookup by handle string first
+  let [product] = await db.select().from(productsTable).where(eq(productsTable.handle, handle));
+
+  // Fall back to numeric ID if no handle match
+  if (!product) {
+    const id = parseInt(handle, 10);
+    if (!isNaN(id)) {
+      [product] = await db.select().from(productsTable).where(eq(productsTable.id, id));
+    }
+  }
+
   if (!product) { res.status(404).json({ error: "Product not found" }); return; }
 
   res.json({

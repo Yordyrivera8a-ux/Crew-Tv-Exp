@@ -1,0 +1,1 @@
+- [Products handle column](products-handle.md) — `handle` col exists in DB but was missing from Drizzle schema; add to schema before querying by slug
