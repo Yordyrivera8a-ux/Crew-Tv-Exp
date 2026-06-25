@@ -13,6 +13,7 @@ declare global {
 interface YTPlayer {
   playVideo(): void;
   pauseVideo(): void;
+  stopVideo(): void;
   unMute(): void;
   mute(): void;
   isMuted(): boolean;
@@ -21,29 +22,32 @@ interface YTPlayer {
   destroy(): void;
 }
 
-const TRACKS = [
-  { title: "SHE'S A 10 BUT", artist: "ARTAN", videoId: "uBLIgvMRHg8" },
-  { title: "NO WAY", artist: "ARTAN", videoId: "bfsACtafS0g" },
-];
+const TRACK = { title: "SHE'S A 10 BUT", artist: "ARTAN", videoId: "uBLIgvMRHg8" };
 
 export function MusicPlayer() {
-  const [trackIdx, setTrackIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
-  const [expanded, setExpanded] = useState(false);
-  const [ready, setReady] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const playerRef = useRef<YTPlayer | null>(null);
-  const trackIdxRef = useRef(trackIdx);
   const unlockedRef = useRef(false);
-  trackIdxRef.current = trackIdx;
+  const doneRef = useRef(false);
+
+  // Intenta desmutar — retorna true si lo logró
+  const tryUnmute = () => {
+    if (unlockedRef.current || !playerRef.current) return;
+    unlockedRef.current = true;
+    playerRef.current.unMute();
+    playerRef.current.setVolume(75);
+    setMuted(false);
+  };
 
   useEffect(() => {
     const initPlayer = () => {
       playerRef.current = new window.YT.Player("yt-player-container", {
         height: "1",
         width: "1",
-        videoId: TRACKS[0].videoId,
+        videoId: TRACK.videoId,
         playerVars: {
           autoplay: 1,
           controls: 0,
@@ -58,11 +62,24 @@ export function MusicPlayer() {
         },
         events: {
           onReady: (event: { target: YTPlayer }) => {
-            event.target.setVolume(70);
+            event.target.setVolume(75);
             event.target.playVideo();
-            setReady(true);
             setPlaying(true);
             setMuted(true);
+            // Intento inmediato de desmutar — funciona si el navegador
+            // hereda la interacción del link externo (WhatsApp, Instagram, etc.)
+            setTimeout(() => {
+              if (!unlockedRef.current && playerRef.current) {
+                playerRef.current.unMute();
+                playerRef.current.setVolume(75);
+                // Si el navegador lo bloqueó, volverá a mutear solo — el listener
+                // de primer toque se encarga del resto
+                if (!playerRef.current.isMuted()) {
+                  unlockedRef.current = true;
+                  setMuted(false);
+                }
+              }
+            }, 300);
           },
           onStateChange: (event: { data: number }) => {
             if (event.data === window.YT.PlayerState.PLAYING) {
@@ -70,17 +87,11 @@ export function MusicPlayer() {
             } else if (event.data === window.YT.PlayerState.PAUSED) {
               setPlaying(false);
             } else if (event.data === window.YT.PlayerState.ENDED) {
-              const currentIdx = trackIdxRef.current;
-              const nextIdx = currentIdx + 1;
-              if (nextIdx < TRACKS.length) {
-                setTrackIdx(nextIdx);
-                trackIdxRef.current = nextIdx;
-                playerRef.current?.loadVideoById(TRACKS[nextIdx].videoId);
-                setPlaying(true);
-              } else {
-                setPlaying(false);
-                setFinished(true);
-              }
+              if (doneRef.current) return;
+              doneRef.current = true;
+              playerRef.current?.stopVideo();
+              setPlaying(false);
+              setFinished(true);
             }
           },
         },
@@ -105,16 +116,10 @@ export function MusicPlayer() {
     };
   }, []);
 
-  // Desmuta en el primer toque/click del usuario — sin necesidad de botón explícito
+  // Primer toque/click en cualquier parte → desmuta inmediatamente
   useEffect(() => {
     const unlock = () => {
-      if (unlockedRef.current) return;
-      unlockedRef.current = true;
-      if (playerRef.current) {
-        playerRef.current.unMute();
-        playerRef.current.setVolume(70);
-        setMuted(false);
-      }
+      tryUnmute();
       document.removeEventListener("click", unlock, true);
       document.removeEventListener("touchstart", unlock, true);
       document.removeEventListener("keydown", unlock, true);
@@ -129,28 +134,17 @@ export function MusicPlayer() {
     };
   }, []);
 
-  // También escucha crew:intro-ended por compatibilidad con el banner de intro
+  // crew:intro-ended también puede desmutar
   useEffect(() => {
-    const handler = () => {
-      if (unlockedRef.current) return;
-      unlockedRef.current = true;
-      if (playerRef.current) {
-        playerRef.current.unMute();
-        playerRef.current.setVolume(70);
-        setMuted(false);
-      }
-    };
+    const handler = () => tryUnmute();
     document.addEventListener("crew:intro-ended", handler);
     return () => document.removeEventListener("crew:intro-ended", handler);
   }, []);
 
   const toggleMute = () => {
-    if (!playerRef.current) return;
+    if (!playerRef.current || finished) return;
     if (muted) {
-      playerRef.current.unMute();
-      playerRef.current.setVolume(70);
-      setMuted(false);
-      unlockedRef.current = true;
+      tryUnmute();
     } else {
       playerRef.current.mute();
       setMuted(true);
@@ -158,25 +152,13 @@ export function MusicPlayer() {
   };
 
   const togglePlay = () => {
-    if (!playerRef.current) return;
+    if (!playerRef.current || finished) return;
     if (playing) {
       playerRef.current.pauseVideo();
     } else {
       playerRef.current.playVideo();
-      setFinished(false);
     }
   };
-
-  const skipTrack = (dir: 1 | -1) => {
-    const next = (trackIdx + dir + TRACKS.length) % TRACKS.length;
-    setTrackIdx(next);
-    trackIdxRef.current = next;
-    playerRef.current?.loadVideoById(TRACKS[next].videoId);
-    setPlaying(true);
-    setFinished(false);
-  };
-
-  const track = TRACKS[trackIdx];
 
   return (
     <>
@@ -196,37 +178,25 @@ export function MusicPlayer() {
         <div id="yt-player-container" />
       </div>
 
+      {/* PILL flotante */}
       <div className="music-player-float">
-        {/* EXPANDED PANEL */}
-        {expanded && (
+        {expanded && !finished && (
           <div className="music-player-panel">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs tracking-[0.3em] text-muted-foreground">CREW RADIO</span>
-              <button
-                onClick={() => setExpanded(false)}
-                className="text-muted-foreground hover:text-foreground text-xs"
-              >
-                [×]
-              </button>
+              <button onClick={() => setExpanded(false)} className="text-muted-foreground hover:text-foreground text-xs">[×]</button>
             </div>
-
             <div className="mb-4">
-              <div className="text-xs font-bold tracking-widest truncate">{track.title}</div>
-              <div className="text-xs text-muted-foreground tracking-widest">{track.artist}</div>
+              <div className="text-xs font-bold tracking-widest truncate">{TRACK.title}</div>
+              <div className="text-xs text-muted-foreground tracking-widest">{TRACK.artist}</div>
             </div>
-
-            {/* CONTROLS */}
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <button onClick={() => skipTrack(-1)} className="text-muted-foreground hover:text-foreground text-xs transition-colors">⏮</button>
-                <button
-                  onClick={togglePlay}
-                  className="w-8 h-8 border border-foreground flex items-center justify-center hover:bg-foreground hover:text-background transition-colors text-xs"
-                >
-                  {playing ? "⏸" : "▶"}
-                </button>
-                <button onClick={() => skipTrack(1)} className="text-muted-foreground hover:text-foreground text-xs transition-colors">⏭</button>
-              </div>
+              <button
+                onClick={togglePlay}
+                className="w-8 h-8 border border-foreground flex items-center justify-center hover:bg-foreground hover:text-background transition-colors text-xs"
+              >
+                {playing ? "⏸" : "▶"}
+              </button>
               <button
                 onClick={toggleMute}
                 className="text-xs tracking-widest text-muted-foreground hover:text-foreground transition-colors"
@@ -234,34 +204,19 @@ export function MusicPlayer() {
                 {muted ? "🔇 MUTE" : "🔊 ON"}
               </button>
             </div>
-
-            {/* TRACK LIST */}
-            <div className="mt-4 pt-3 border-t border-border flex flex-col gap-1">
-              {TRACKS.map((t, i) => (
-                <button
-                  key={i}
-                  onClick={() => { setTrackIdx(i); trackIdxRef.current = i; playerRef.current?.loadVideoById(t.videoId); setPlaying(true); setFinished(false); }}
-                  className={`text-left text-xs tracking-widest py-1 transition-colors ${
-                    i === trackIdx ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {i === trackIdx && playing ? "▶ " : "○ "}{t.title}
-                </button>
-              ))}
-            </div>
           </div>
         )}
 
-        {/* PILL BUTTON */}
         <button
-          onClick={() => setExpanded((e) => !e)}
+          onClick={() => !finished && setExpanded((e) => !e)}
           className="music-pill"
+          style={{ opacity: finished ? 0.4 : 1 }}
         >
           <span className={`music-bars ${playing && !muted ? "active" : ""}`}>
             <span /><span /><span /><span />
           </span>
           <span className="text-xs tracking-[0.2em] uppercase leading-none">
-            {finished ? "CREW RADIO" : playing ? track.title : "CREW RADIO"}
+            {finished ? "— TERMINADO —" : playing ? TRACK.title : "CREW RADIO"}
           </span>
         </button>
       </div>
