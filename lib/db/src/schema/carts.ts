@@ -11,6 +11,7 @@ export const cartsTable = pgTable("carts", {
 export const cartItemsTable = pgTable("cart_items", {
   id: serial("id").primaryKey(),
   cartId: integer("cart_id").notNull().references(() => cartsTable.id, { onDelete: "cascade" }),
+  productId: integer("product_id"),
   shopifyProductId: text("shopify_product_id"),
   shopifyVariantId: text("shopify_variant_id"),
   shopifyHandle: text("shopify_handle"),

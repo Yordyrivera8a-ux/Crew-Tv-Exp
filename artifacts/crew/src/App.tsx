@@ -986,6 +986,7 @@ function ProductDetailView({ product }: { product: Product }) {
   const [added, setAdded] = useState(false);
   const [mainImg, setMainImg] = useState(0);
   const [sizeError, setSizeError] = useState(false);
+  const addingRef = useRef(false);
 
   const allImages = [
     product.imageUrl,
@@ -1014,7 +1015,13 @@ function ProductDetailView({ product }: { product: Product }) {
   };
 
   const handleAdd = () => {
-    if (!sessionId) return;
+    if (!sessionId || addingRef.current) return;
+    if (hasSizes && !selectedSize) {
+      setSizeError(true);
+      setTimeout(() => setSizeError(false), 2500);
+      return;
+    }
+    addingRef.current = true;
     addToCart.mutate(
       {
         data: {
@@ -1033,7 +1040,11 @@ function ProductDetailView({ product }: { product: Product }) {
         onSuccess: () => {
           qc.invalidateQueries({ queryKey: getGetCartQueryKey({ sessionId }) });
           setAdded(true);
-          setTimeout(() => setAdded(false), 2500);
+          addingRef.current = false;
+          setTimeout(() => setAdded(false), 3000);
+        },
+        onError: () => {
+          addingRef.current = false;
         },
       },
     );
@@ -1413,7 +1424,7 @@ function CartPage() {
           })()}
           <Link
             href="/shop"
-            className="border border-border px-8 py-3 text-center text-xs tracking-[0.3em] uppercase text-muted-foreground hover:border-foreground hover:text-foreground transition-colors"
+            className="text-center text-xs tracking-[0.3em] uppercase text-muted-foreground hover:text-foreground transition-colors py-2"
           >
             ← SEGUIR COMPRANDO
           </Link>

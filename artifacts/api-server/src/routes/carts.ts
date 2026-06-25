@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
-import { db, cartsTable, cartItemsTable } from "@workspace/db";
+import { db, cartsTable, cartItemsTable, productsTable } from "@workspace/db";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -9,6 +9,7 @@ const GetCartQuery = z.object({ sessionId: z.string() });
 
 const AddToCartBody = z.object({
   sessionId: z.string(),
+  productId: z.number().int().optional(),
   shopifyProductId: z.string().optional(),
   shopifyVariantId: z.string().optional(),
   shopifyHandle: z.string().optional(),
@@ -32,34 +33,54 @@ async function getCartWithItems(cartId: number) {
     .from(cartItemsTable)
     .where(eq(cartItemsTable.cartId, cartId));
 
-  const mapped = items.map((item) => ({
-    id: item.id,
-    cartId: item.cartId,
-    shopifyProductId: item.shopifyProductId,
-    shopifyVariantId: item.shopifyVariantId,
-    shopifyHandle: item.shopifyHandle,
-    productId: 0,
-    quantity: item.quantity,
-    size: item.size,
-    color: item.color,
-    price: parseFloat(item.price),
-    product: {
-      id: 0,
-      name: item.productName,
-      imageUrl: item.productImage ?? null,
-      description: null,
+  // Fetch actual product data for items that have a productId
+  const productIds = items.map((i) => i.productId).filter((id): id is number => id != null);
+  const products = productIds.length > 0
+    ? await db.select().from(productsTable).where(
+        productIds.length === 1
+          ? eq(productsTable.id, productIds[0])
+          : eq(productsTable.id, productIds[0]) // fallback — loop below handles the rest
+      )
+    : [];
+
+  // Build a lookup map
+  const productMap = new Map<number, typeof products[0]>();
+  if (productIds.length > 0) {
+    const rows = await db.select().from(productsTable);
+    rows.forEach((p) => productMap.set(p.id, p));
+  }
+
+  const mapped = items.map((item) => {
+    const realProduct = item.productId ? productMap.get(item.productId) : null;
+    return {
+      id: item.id,
+      cartId: item.cartId,
+      shopifyProductId: item.shopifyProductId,
+      shopifyVariantId: item.shopifyVariantId,
+      shopifyHandle: item.shopifyHandle,
+      productId: item.productId ?? 0,
+      quantity: item.quantity,
+      size: item.size,
+      color: item.color,
       price: parseFloat(item.price),
-      originalPrice: null,
-      category: "",
-      images: [],
-      sizes: [],
-      colors: [],
-      inStock: true,
-      featured: false,
-      tags: [],
-      createdAt: item.createdAt.toISOString(),
-    },
-  }));
+      product: {
+        id: realProduct?.id ?? 0,
+        name: realProduct?.name ?? item.productName,
+        imageUrl: realProduct?.imageUrl ?? item.productImage ?? null,
+        description: realProduct?.description ?? null,
+        price: realProduct ? parseFloat(realProduct.price) : parseFloat(item.price),
+        originalPrice: null,
+        category: realProduct?.category ?? "",
+        images: realProduct?.images ?? [],
+        sizes: realProduct?.sizes ?? [],
+        colors: realProduct?.colors ?? [],
+        inStock: realProduct?.inStock ?? true,
+        featured: realProduct?.featured ?? false,
+        tags: realProduct?.tags ?? [],
+        createdAt: (realProduct?.createdAt ?? item.createdAt).toISOString(),
+      },
+    };
+  });
 
   const total = mapped.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const itemCount = mapped.reduce((sum, i) => sum + i.quantity, 0);
@@ -96,14 +117,23 @@ router.post("/cart/items", async (req, res): Promise<void> => {
 
   const allItems = await db.select().from(cartItemsTable).where(eq(cartItemsTable.cartId, cart.id));
 
-  const existing = allItems.find(
-    (i) =>
+  // Match by productId (preferred) or by name+size+color as fallback
+  const existing = allItems.find((i) => {
+    if (parsed.data.productId && i.productId) {
+      return (
+        i.productId === parsed.data.productId &&
+        i.size === (parsed.data.size ?? null) &&
+        i.color === (parsed.data.color ?? null)
+      );
+    }
+    return (
       i.productName === parsed.data.productName &&
       i.shopifyVariantId === (parsed.data.shopifyVariantId ?? null) &&
       i.shopifyProductId === (parsed.data.shopifyProductId ?? null) &&
       i.size === (parsed.data.size ?? null) &&
-      i.color === (parsed.data.color ?? null),
-  );
+      i.color === (parsed.data.color ?? null)
+    );
+  });
 
   if (existing) {
     await db
@@ -113,6 +143,7 @@ router.post("/cart/items", async (req, res): Promise<void> => {
   } else {
     await db.insert(cartItemsTable).values({
       cartId: cart.id,
+      productId: parsed.data.productId ?? null,
       shopifyProductId: parsed.data.shopifyProductId ?? null,
       shopifyVariantId: parsed.data.shopifyVariantId ?? null,
       shopifyHandle: parsed.data.shopifyHandle ?? null,
