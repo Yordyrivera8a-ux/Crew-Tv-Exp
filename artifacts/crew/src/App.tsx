@@ -996,19 +996,8 @@ function ProductDetailView({ product }: { product: Product }) {
   const hasColors = product.colors && product.colors.length > 0;
 
   /* Mensaje WhatsApp pre-armado */
-  const buildOrderMsg = () => {
-    const lines = [
-      `¡Hola! Quiero comprar este producto:`,
-      ``,
-      `🛍️ *${product.name}*`,
-      `💰 Precio: $${Number(product.price).toLocaleString("es-CO")} COP`,
-      selectedSize ? `📏 Talla: ${selectedSize}` : "",
-      selectedColor ? `🎨 Color: ${selectedColor}` : "",
-      ``,
-      `¿Cómo procedo con el pago?`,
-    ].filter(Boolean).join("\n");
-    return lines;
-  };
+  const buildOrderMsg = () =>
+    `Hola Crew, estoy interesado en esta merch ¿Como puedo adquirirla?`;
 
   const handleBuyWa = () => {
     if (hasSizes && !selectedSize) {
@@ -1409,17 +1398,7 @@ function CartPage() {
           </div>
           {/* Compra por WhatsApp — botón primario */}
           {(() => {
-            const waMsg = [
-              `¡Hola! Quiero hacer este pedido:`,
-              ``,
-              ...items.map((item) =>
-                `🛍️ *${item.product?.name ?? `Producto #${item.productId}`}*${item.size ? ` — Talla: ${item.size}` : ""}${item.color ? ` — Color: ${item.color}` : ""} x${item.quantity} → $${(Number(item.price) * item.quantity).toLocaleString("es-CO")} COP`
-              ),
-              ``,
-              `💰 *TOTAL: $${Number(cart?.total ?? 0).toLocaleString("es-CO")} COP*`,
-              ``,
-              `¿Cómo procedo con el pago?`,
-            ].join("\n");
+            const waMsg = `Hola Crew, estoy interesado en esta merch ¿Como puedo adquirirla?`;
             return (
               <a
                 href={buildWaOrderLink(waMsg)}
