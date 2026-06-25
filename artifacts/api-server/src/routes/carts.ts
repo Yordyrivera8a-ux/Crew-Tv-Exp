@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db, cartsTable, cartItemsTable, productsTable } from "@workspace/db";
 import { z } from "zod";
 
@@ -33,25 +33,20 @@ async function getCartWithItems(cartId: number) {
     .from(cartItemsTable)
     .where(eq(cartItemsTable.cartId, cartId));
 
-  // Fetch actual product data for items that have a productId
-  const productIds = items.map((i) => i.productId).filter((id): id is number => id != null);
-  const products = productIds.length > 0
-    ? await db.select().from(productsTable).where(
-        productIds.length === 1
-          ? eq(productsTable.id, productIds[0])
-          : eq(productsTable.id, productIds[0]) // fallback — loop below handles the rest
-      )
+  // Collect unique product IDs across all items
+  const productIds = [...new Set(
+    items.map((i) => i.productId).filter((id): id is number => id != null)
+  )];
+
+  // Fetch only the products we actually need
+  const productRows = productIds.length > 0
+    ? await db.select().from(productsTable).where(inArray(productsTable.id, productIds))
     : [];
 
-  // Build a lookup map
-  const productMap = new Map<number, typeof products[0]>();
-  if (productIds.length > 0) {
-    const rows = await db.select().from(productsTable);
-    rows.forEach((p) => productMap.set(p.id, p));
-  }
+  const productMap = new Map(productRows.map((p) => [p.id, p]));
 
   const mapped = items.map((item) => {
-    const realProduct = item.productId ? productMap.get(item.productId) : null;
+    const realProduct = item.productId != null ? (productMap.get(item.productId) ?? null) : null;
     return {
       id: item.id,
       cartId: item.cartId,
@@ -118,22 +113,30 @@ router.post("/cart/items", async (req, res): Promise<void> => {
 
   const allItems = await db.select().from(cartItemsTable).where(eq(cartItemsTable.cartId, cart.id));
 
-  // Match by productId (preferred) or by name+size+color as fallback
+  // Dedup: match by productId + size + color (primary), or by shopifyVariantId (secondary)
+  // Never match legacy items that have an empty productName (they could be corrupted)
   const existing = allItems.find((i) => {
-    if (parsed.data.productId && i.productId) {
+    // Primary match: both have a real productId
+    if (parsed.data.productId != null && i.productId != null) {
       return (
         i.productId === parsed.data.productId &&
         i.size === (parsed.data.size ?? null) &&
         i.color === (parsed.data.color ?? null)
       );
     }
-    return (
-      i.productName === parsed.data.productName &&
-      i.shopifyVariantId === (parsed.data.shopifyVariantId ?? null) &&
-      i.shopifyProductId === (parsed.data.shopifyProductId ?? null) &&
-      i.size === (parsed.data.size ?? null) &&
-      i.color === (parsed.data.color ?? null)
-    );
+    // Secondary: Shopify variant match
+    if (parsed.data.shopifyVariantId && i.shopifyVariantId) {
+      return i.shopifyVariantId === parsed.data.shopifyVariantId;
+    }
+    // Tertiary: name match — only if name is non-empty to prevent matching corrupted items
+    if (parsed.data.productName && i.productName && i.productName !== "") {
+      return (
+        i.productName === parsed.data.productName &&
+        i.size === (parsed.data.size ?? null) &&
+        i.color === (parsed.data.color ?? null)
+      );
+    }
+    return false;
   });
 
   if (existing) {
@@ -182,6 +185,18 @@ router.delete("/cart/items/:itemId", async (req, res): Promise<void> => {
 
   await db.delete(cartItemsTable).where(eq(cartItemsTable.id, params.data.itemId));
   res.json(await getCartWithItems(item.cartId));
+});
+
+// Clear entire cart
+router.delete("/cart", async (req, res): Promise<void> => {
+  const parsed = GetCartQuery.safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const [cart] = await db.select().from(cartsTable).where(eq(cartsTable.sessionId, parsed.data.sessionId));
+  if (!cart) { res.json({ items: [], total: 0, itemCount: 0 }); return; }
+
+  await db.delete(cartItemsTable).where(eq(cartItemsTable.cartId, cart.id));
+  res.json(await getCartWithItems(cart.id));
 });
 
 export default router;

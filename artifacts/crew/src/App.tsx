@@ -1473,12 +1473,24 @@ function CartPage() {
             COMPRAR PRODUCTOS
           </a>
 
-          <Link
-            href="/shop"
-            className="text-center text-xs tracking-[0.3em] uppercase text-muted-foreground hover:text-foreground transition-colors py-2"
-          >
-            ← SEGUIR COMPRANDO
-          </Link>
+          <div className="flex items-center justify-between">
+            <Link
+              href="/shop"
+              className="text-xs tracking-[0.3em] uppercase text-muted-foreground hover:text-foreground transition-colors py-2"
+            >
+              ← SEGUIR COMPRANDO
+            </Link>
+            <button
+              onClick={async () => {
+                if (!sessionId) return;
+                await fetch(`${BASE}/api/cart?sessionId=${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+                qc.invalidateQueries({ queryKey: getGetCartQueryKey({ sessionId }) });
+              }}
+              className="text-xs tracking-[0.3em] uppercase text-muted-foreground/50 hover:text-red-400 transition-colors py-2"
+            >
+              LIMPIAR CARRITO
+            </button>
+          </div>
         </div>
       )}
     </div>
