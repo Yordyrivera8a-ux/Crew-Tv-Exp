@@ -1208,17 +1208,22 @@ function ProductDetailView({ product }: { product: Product }) {
             </button>
 
             {/* Botón secundario — agregar al carrito */}
-            <button
-              onClick={handleAdd}
-              disabled={addToCart.isPending}
-              className="border border-foreground px-8 py-3.5 text-xs tracking-[0.3em] uppercase font-bold hover:bg-foreground hover:text-background transition-colors disabled:opacity-50"
-            >
-              {added
-                ? "✓ AGREGADO AL CARRITO"
-                : addToCart.isPending
-                ? "AGREGANDO..."
-                : "AGREGAR AL CARRITO"}
-            </button>
+            {added ? (
+              <Link
+                href="/cart"
+                className="border border-[#25D366] text-[#25D366] px-8 py-3.5 text-xs tracking-[0.3em] uppercase font-bold text-center transition-colors hover:bg-[#25D366] hover:text-white flex items-center justify-center gap-2"
+              >
+                ✓ AÑADIDO — IR AL CARRITO →
+              </Link>
+            ) : (
+              <button
+                onClick={handleAdd}
+                disabled={addToCart.isPending}
+                className="border border-foreground px-8 py-3.5 text-xs tracking-[0.3em] uppercase font-bold hover:bg-foreground hover:text-background transition-colors disabled:opacity-50"
+              >
+                {addToCart.isPending ? "AGREGANDO..." : "AGREGAR AL CARRITO"}
+              </button>
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-3 pt-2">
@@ -1423,15 +1428,15 @@ function CartPage() {
                 className="flex items-center justify-center gap-3 bg-[#25D366] text-white px-8 py-5 text-sm tracking-[0.25em] uppercase font-bold hover:bg-[#1ebe5d] transition-colors"
               >
                 <WaIcon size={20} />
-                QUIERO ADQUIRIR ESTA MERCH
+                COMPRAR PRODUCTOS
               </a>
             );
           })()}
           <Link
-            href="/checkout"
+            href="/shop"
             className="border border-border px-8 py-3 text-center text-xs tracking-[0.3em] uppercase text-muted-foreground hover:border-foreground hover:text-foreground transition-colors"
           >
-            PAGAR ONLINE
+            ← SEGUIR COMPRANDO
           </Link>
         </div>
       )}

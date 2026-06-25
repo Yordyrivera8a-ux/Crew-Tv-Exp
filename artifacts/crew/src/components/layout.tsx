@@ -143,12 +143,38 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* MUSIC PLAYER */}
       <MusicPlayer />
 
+      {/* FLOATING CART BAR — visible when cart has items and not on cart page */}
+      {itemCount > 0 && location !== "/cart" && (
+        <Link
+          href="/cart"
+          className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-between gap-4 bg-foreground text-background px-6 py-4 text-xs tracking-[0.2em] uppercase font-bold hover:bg-foreground/90 transition-colors"
+          style={{ marginBottom: 0 }}
+        >
+          <span className="flex items-center gap-3">
+            <span className="text-base">🛍</span>
+            <span>
+              CARRITO —{" "}
+              {itemCount === 1 ? "1 PRODUCTO" : `${itemCount} PRODUCTOS`}
+            </span>
+          </span>
+          <span className="flex items-center gap-4">
+            <span className="opacity-70">
+              ${Number(cart?.total ?? 0).toLocaleString("es-CO")} COP
+            </span>
+            <span className="border border-background/40 px-4 py-1.5 text-xs">
+              VER CARRITO →
+            </span>
+          </span>
+        </Link>
+      )}
+
       {/* WHATSAPP FLOAT */}
       <a
         href={WA_LINK}
         target="_blank"
         rel="noopener noreferrer"
         className="wa-float"
+        style={{ bottom: itemCount > 0 && location !== "/cart" ? "72px" : undefined }}
         title="Únete a la comunidad CREW"
       >
         <WhatsAppIcon />
