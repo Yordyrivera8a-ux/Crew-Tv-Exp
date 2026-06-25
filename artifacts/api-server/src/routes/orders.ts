@@ -115,7 +115,7 @@ router.post("/orders", async (req, res): Promise<void> => {
   await db.insert(orderItemsTable).values(
     parsed.data.items.map((item) => ({
       orderId: order.id,
-      productId: item.productId,
+      productId: item.productId ?? 0,
       quantity: item.quantity,
       size: item.size ?? null,
       color: item.color ?? null,

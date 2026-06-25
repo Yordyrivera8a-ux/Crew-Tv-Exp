@@ -8,7 +8,10 @@
 
 export interface CartItemInput {
   sessionId: string;
-  productId: number;
+  shopifyHandle?: string;
+  shopifyVariantId?: string;
+  productName?: string;
+  productImage?: string;
   quantity: number;
   size?: string;
   color?: string;

@@ -1026,7 +1026,6 @@ function ProductDetailView({ product }: { product: Product }) {
       {
         data: {
           sessionId,
-          productId: product.id,
           quantity: 1,
           size: selectedSize || undefined,
           color: selectedColor || undefined,
@@ -1364,7 +1363,7 @@ function CartPage() {
                   {/* Info */}
                   <div className="flex-1 min-w-0">
                     <div className="font-black text-sm uppercase tracking-wide leading-tight mb-1">
-                      {item.product?.name ?? `PRODUCTO #${item.productId}`}
+                      {item.product?.name ?? item.shopifyHandle ?? "PRODUCTO"}
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-0.5 mb-2">
                       {item.size && (
@@ -1570,7 +1569,8 @@ function CheckoutPage() {
               customerEmail: form.email,
               total: Number(cart.total),
               items: cart.items.map((item) => ({
-                productId: item.productId,
+                productId: item.product?.id ?? 0,
+                shopifyHandle: item.shopifyHandle ?? undefined,
                 quantity: item.quantity,
                 price: Number(item.price),
                 size: item.size ?? undefined,
@@ -1593,7 +1593,7 @@ function CheckoutPage() {
               orderId: order.id,
               payerEmail: form.email,
               items: cart.items.map((item) => ({
-                title: item.product?.name ?? `Producto ${item.productId}`,
+                title: item.product?.name ?? item.shopifyHandle ?? "Producto",
                 quantity: item.quantity,
                 unit_price: Number(item.price),
                 currency_id: "ARS",
@@ -1641,7 +1641,7 @@ function CheckoutPage() {
               className="flex justify-between text-xs py-1 border-b border-border last:border-0"
             >
               <span>
-                {item.product?.name ?? `Item ${item.productId}`} x{item.quantity}
+                {item.product?.name ?? item.shopifyHandle ?? "Item"} x{item.quantity}
               </span>
               <span>${(Number(item.price) * item.quantity).toLocaleString("es-CO")}</span>
             </div>

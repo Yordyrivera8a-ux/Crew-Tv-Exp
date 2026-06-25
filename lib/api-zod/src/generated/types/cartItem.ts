@@ -9,7 +9,8 @@ import type { Product } from './product';
 
 export interface CartItem {
   id: number;
-  productId: number;
+  /** @nullable */
+  shopifyHandle?: string | null;
   product?: Product;
   quantity: number;
   /** @nullable */

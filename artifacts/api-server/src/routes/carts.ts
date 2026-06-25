@@ -9,7 +9,6 @@ const GetCartQuery = z.object({ sessionId: z.string() });
 
 const AddToCartBody = z.object({
   sessionId: z.string(),
-  productId: z.number().int().optional(),
   shopifyProductId: z.string().optional(),
   shopifyVariantId: z.string().optional(),
   shopifyHandle: z.string().optional(),
@@ -33,47 +32,47 @@ async function getCartWithItems(cartId: number) {
     .from(cartItemsTable)
     .where(eq(cartItemsTable.cartId, cartId));
 
-  // Collect unique product IDs across all items
-  const productIds = [...new Set(
-    items.map((i) => i.productId).filter((id): id is number => id != null)
+  // Collect unique handles to look up live product data
+  const handles = [...new Set(
+    items.map((i) => i.shopifyHandle).filter((h): h is string => h != null && h !== "")
   )];
 
-  // Fetch only the products we actually need
-  const productRows = productIds.length > 0
-    ? await db.select().from(productsTable).where(inArray(productsTable.id, productIds))
+  const productRows = handles.length > 0
+    ? await db.select().from(productsTable).where(inArray(productsTable.handle, handles))
     : [];
 
-  const productMap = new Map(productRows.map((p) => [p.id, p]));
+  // Map by handle for O(1) lookup
+  const productByHandle = new Map(productRows.map((p) => [p.handle, p]));
 
   const mapped = items.map((item) => {
-    const realProduct = item.productId != null ? (productMap.get(item.productId) ?? null) : null;
+    const prod = item.shopifyHandle ? (productByHandle.get(item.shopifyHandle) ?? null) : null;
     return {
       id: item.id,
       cartId: item.cartId,
       shopifyProductId: item.shopifyProductId,
       shopifyVariantId: item.shopifyVariantId,
       shopifyHandle: item.shopifyHandle,
-      productId: item.productId ?? 0,
+      productId: 0,
       quantity: item.quantity,
       size: item.size,
       color: item.color,
       price: parseFloat(item.price),
       product: {
-        id: realProduct?.id ?? 0,
-        name: realProduct?.name ?? item.productName,
-        imageUrl: realProduct?.imageUrl ?? item.productImage ?? null,
-        description: realProduct?.description ?? null,
-        price: realProduct ? parseFloat(realProduct.price) : parseFloat(item.price),
+        id: prod?.id ?? 0,
+        name: prod?.name ?? item.productName,
+        imageUrl: prod?.imageUrl ?? item.productImage ?? null,
+        description: prod?.description ?? null,
+        price: prod ? parseFloat(prod.price) : parseFloat(item.price),
         originalPrice: null,
-        category: realProduct?.category ?? "",
-        images: realProduct?.images ?? [],
-        sizes: realProduct?.sizes ?? [],
-        colors: realProduct?.colors ?? [],
-        inStock: realProduct?.inStock ?? true,
-        stockQuantity: realProduct?.stockQuantity ?? null,
-        featured: realProduct?.featured ?? false,
-        tags: realProduct?.tags ?? [],
-        createdAt: (realProduct?.createdAt ?? item.createdAt).toISOString(),
+        category: prod?.category ?? "",
+        images: prod?.images ?? [],
+        sizes: prod?.sizes ?? [],
+        colors: prod?.colors ?? [],
+        inStock: prod?.inStock ?? true,
+        stockQuantity: prod?.stockQuantity ?? null,
+        featured: prod?.featured ?? false,
+        tags: prod?.tags ?? [],
+        createdAt: (prod?.createdAt ?? item.createdAt).toISOString(),
       },
     };
   });
@@ -113,22 +112,22 @@ router.post("/cart/items", async (req, res): Promise<void> => {
 
   const allItems = await db.select().from(cartItemsTable).where(eq(cartItemsTable.cartId, cart.id));
 
-  // Dedup: match by productId + size + color (primary), or by shopifyVariantId (secondary)
-  // Never match legacy items that have an empty productName (they could be corrupted)
+  // Dedup priority:
+  // 1. shopifyVariantId (exact variant match)
+  // 2. shopifyHandle + size + color
+  // 3. non-empty productName + size + color (guard: never match items with empty name)
   const existing = allItems.find((i) => {
-    // Primary match: both have a real productId
-    if (parsed.data.productId != null && i.productId != null) {
+    if (parsed.data.shopifyVariantId && i.shopifyVariantId) {
+      return i.shopifyVariantId === parsed.data.shopifyVariantId;
+    }
+    if (parsed.data.shopifyHandle && i.shopifyHandle) {
       return (
-        i.productId === parsed.data.productId &&
+        i.shopifyHandle === parsed.data.shopifyHandle &&
         i.size === (parsed.data.size ?? null) &&
         i.color === (parsed.data.color ?? null)
       );
     }
-    // Secondary: Shopify variant match
-    if (parsed.data.shopifyVariantId && i.shopifyVariantId) {
-      return i.shopifyVariantId === parsed.data.shopifyVariantId;
-    }
-    // Tertiary: name match — only if name is non-empty to prevent matching corrupted items
+    // Fallback: name-based, only if both names are non-empty
     if (parsed.data.productName && i.productName && i.productName !== "") {
       return (
         i.productName === parsed.data.productName &&
@@ -147,7 +146,6 @@ router.post("/cart/items", async (req, res): Promise<void> => {
   } else {
     await db.insert(cartItemsTable).values({
       cartId: cart.id,
-      productId: parsed.data.productId ?? null,
       shopifyProductId: parsed.data.shopifyProductId ?? null,
       shopifyVariantId: parsed.data.shopifyVariantId ?? null,
       shopifyHandle: parsed.data.shopifyHandle ?? null,
@@ -187,7 +185,6 @@ router.delete("/cart/items/:itemId", async (req, res): Promise<void> => {
   res.json(await getCartWithItems(item.cartId));
 });
 
-// Clear entire cart
 router.delete("/cart", async (req, res): Promise<void> => {
   const parsed = GetCartQuery.safeParse(req.query);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }

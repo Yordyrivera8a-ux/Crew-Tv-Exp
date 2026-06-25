@@ -33,7 +33,8 @@ export interface Product {
 
 export interface CartItem {
   id: number;
-  productId: number;
+  /** @nullable */
+  shopifyHandle?: string | null;
   product?: Product;
   quantity: number;
   /** @nullable */
@@ -53,7 +54,10 @@ export interface Cart {
 
 export interface CartItemInput {
   sessionId: string;
-  productId: number;
+  shopifyHandle?: string;
+  shopifyVariantId?: string;
+  productName?: string;
+  productImage?: string;
   quantity: number;
   size?: string;
   color?: string;
@@ -95,7 +99,8 @@ export interface Order {
 }
 
 export interface OrderItemInput {
-  productId: number;
+  productId?: number;
+  shopifyHandle?: string;
   quantity: number;
   size?: string;
   color?: string;

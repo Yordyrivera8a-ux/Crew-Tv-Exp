@@ -112,7 +112,7 @@ export const GetCartResponse = zod.object({
   "sessionId": zod.string(),
   "items": zod.array(zod.object({
   "id": zod.number(),
-  "productId": zod.number(),
+  "shopifyHandle": zod.string().nullish(),
   "product": zod.object({
   "id": zod.number(),
   "name": zod.string(),
@@ -145,7 +145,10 @@ export const GetCartResponse = zod.object({
  */
 export const AddToCartBody = zod.object({
   "sessionId": zod.string(),
-  "productId": zod.number(),
+  "shopifyHandle": zod.string().optional(),
+  "shopifyVariantId": zod.string().optional(),
+  "productName": zod.string().optional(),
+  "productImage": zod.string().optional(),
   "quantity": zod.number(),
   "size": zod.string().optional(),
   "color": zod.string().optional(),
@@ -169,7 +172,7 @@ export const UpdateCartItemResponse = zod.object({
   "sessionId": zod.string(),
   "items": zod.array(zod.object({
   "id": zod.number(),
-  "productId": zod.number(),
+  "shopifyHandle": zod.string().nullish(),
   "product": zod.object({
   "id": zod.number(),
   "name": zod.string(),
@@ -209,7 +212,7 @@ export const RemoveCartItemResponse = zod.object({
   "sessionId": zod.string(),
   "items": zod.array(zod.object({
   "id": zod.number(),
-  "productId": zod.number(),
+  "shopifyHandle": zod.string().nullish(),
   "product": zod.object({
   "id": zod.number(),
   "name": zod.string(),
@@ -319,7 +322,8 @@ export const CreateOrderBody = zod.object({
   "customerEmail": zod.string(),
   "customerName": zod.string(),
   "items": zod.array(zod.object({
-  "productId": zod.number(),
+  "productId": zod.number().optional(),
+  "shopifyHandle": zod.string().optional(),
   "quantity": zod.number(),
   "size": zod.string().optional(),
   "color": zod.string().optional(),

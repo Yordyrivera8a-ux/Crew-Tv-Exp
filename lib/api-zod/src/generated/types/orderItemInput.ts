@@ -7,7 +7,8 @@
  */
 
 export interface OrderItemInput {
-  productId: number;
+  productId?: number;
+  shopifyHandle?: string;
   quantity: number;
   size?: string;
   color?: string;

@@ -394,12 +394,12 @@ components:
 
     CartItem:
       type: object
-      required: [id, productId, quantity, price]
+      required: [id, quantity, price]
       properties:
         id:
           type: integer
-        productId:
-          type: integer
+        shopifyHandle:
+          type: ["string", "null"]
         product:
           $ref: "#/components/schemas/Product"
         quantity:
@@ -413,12 +413,18 @@ components:
 
     CartItemInput:
       type: object
-      required: [sessionId, productId, quantity, price]
+      required: [sessionId, quantity, price]
       properties:
         sessionId:
           type: string
-        productId:
-          type: integer
+        shopifyHandle:
+          type: string
+        shopifyVariantId:
+          type: string
+        productName:
+          type: string
+        productImage:
+          type: string
         quantity:
           type: integer
         size:
@@ -500,10 +506,12 @@ components:
 
     OrderItemInput:
       type: object
-      required: [productId, quantity, price]
+      required: [quantity, price]
       properties:
         productId:
           type: integer
+        shopifyHandle:
+          type: string
         quantity:
           type: integer
         size:
