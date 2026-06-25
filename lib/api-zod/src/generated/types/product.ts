@@ -21,6 +21,8 @@ export interface Product {
   sizes?: string[];
   colors?: string[];
   inStock: boolean;
+  /** @nullable */
+  stockQuantity?: number | null;
   featured?: boolean;
   tags?: string[];
   createdAt?: string;

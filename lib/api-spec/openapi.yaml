@@ -364,6 +364,8 @@ components:
             type: string
         inStock:
           type: boolean
+        stockQuantity:
+          type: ["integer", "null"]
         featured:
           type: boolean
         tags:

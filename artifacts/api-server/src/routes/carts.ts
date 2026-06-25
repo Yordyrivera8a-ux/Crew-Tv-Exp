@@ -75,6 +75,7 @@ async function getCartWithItems(cartId: number) {
         sizes: realProduct?.sizes ?? [],
         colors: realProduct?.colors ?? [],
         inStock: realProduct?.inStock ?? true,
+        stockQuantity: realProduct?.stockQuantity ?? null,
         featured: realProduct?.featured ?? false,
         tags: realProduct?.tags ?? [],
         createdAt: (realProduct?.createdAt ?? item.createdAt).toISOString(),

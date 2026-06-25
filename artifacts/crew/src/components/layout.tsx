@@ -14,6 +14,16 @@ function WhatsAppIcon() {
   );
 }
 
+function CartBagIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
+      <line x1="3" y1="6" x2="21" y2="6" />
+      <path d="M16 10a4 4 0 01-8 0" />
+    </svg>
+  );
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const sessionId = useSession();
   const { data: cart } = useGetCart(
@@ -24,12 +34,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const itemCount = cart?.itemCount ?? 0;
-  const navLinks = [
-    { href: "/", label: "HOME" },
-    { href: "/shop", label: "CATÁLOGO" },
-    { href: "/showroom", label: "SHOWROOM" },
-    { href: "/cart", label: `CARRITO [${itemCount}]` },
-  ];
+  const cartItems = cart?.items ?? [];
 
   return (
     <div className="min-h-screen w-full relative">
@@ -44,7 +49,11 @@ export function Layout({ children }: { children: ReactNode }) {
         </Link>
 
         <nav className="hidden md:flex gap-8 text-xs tracking-[0.25em]" data-testid="nav-desktop">
-          {navLinks.map(({ href, label }) => (
+          {[
+            { href: "/", label: "HOME" },
+            { href: "/shop", label: "CATÁLOGO" },
+            { href: "/showroom", label: "SHOWROOM" },
+          ].map(({ href, label }) => (
             <Link
               key={href}
               href={href}
@@ -58,24 +67,58 @@ export function Layout({ children }: { children: ReactNode }) {
               {label}
             </Link>
           ))}
+
+          {/* Cart nav item — highlighted when has items */}
+          <Link
+            href="/cart"
+            className={`uppercase transition-colors relative flex items-center gap-1.5 ${
+              location === "/cart"
+                ? "text-foreground border-b border-foreground pb-0.5"
+                : itemCount > 0
+                ? "text-foreground font-bold"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+            data-testid="link-nav-cart"
+          >
+            CARRITO
+            {itemCount > 0 && (
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#25D366] text-white text-[10px] font-black leading-none">
+                {itemCount}
+              </span>
+            )}
+          </Link>
         </nav>
 
         <button
-          className="md:hidden text-xs tracking-widest text-muted-foreground hover:text-foreground"
+          className="md:hidden text-xs tracking-widest text-muted-foreground hover:text-foreground flex items-center gap-2"
           onClick={() => setMenuOpen((o) => !o)}
           data-testid="button-menu"
         >
+          {itemCount > 0 && (
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#25D366] text-white text-[10px] font-black">
+              {itemCount}
+            </span>
+          )}
           {menuOpen ? "[ CERRAR ]" : "[ MENÚ ]"}
         </button>
       </header>
 
       {menuOpen && (
         <div className="md:hidden border-b border-border bg-background px-6 py-4 flex flex-col gap-4 z-40 relative" data-testid="nav-mobile">
-          {navLinks.map(({ href, label }) => (
+          {[
+            { href: "/", label: "HOME" },
+            { href: "/shop", label: "CATÁLOGO" },
+            { href: "/showroom", label: "SHOWROOM" },
+            { href: "/cart", label: itemCount > 0 ? `CARRITO (${itemCount})` : "CARRITO" },
+          ].map(({ href, label }) => (
             <Link
               key={href}
               href={href}
-              className="text-xs tracking-[0.3em] uppercase text-muted-foreground hover:text-foreground transition-colors"
+              className={`text-xs tracking-[0.3em] uppercase transition-colors ${
+                href === "/cart" && itemCount > 0
+                  ? "text-foreground font-bold"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
               onClick={() => setMenuOpen(false)}
             >
               {label}
@@ -110,7 +153,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </div>
 
       {/* MAIN */}
-      <main className="relative z-10 px-4 md:px-8 py-8 max-w-7xl mx-auto">
+      <main className="relative z-10 px-4 md:px-8 py-8 max-w-7xl mx-auto" style={{ paddingBottom: itemCount > 0 && location !== "/cart" ? "88px" : undefined }}>
         {children}
       </main>
 
@@ -143,28 +186,73 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* MUSIC PLAYER */}
       <MusicPlayer />
 
-      {/* FLOATING CART BAR — visible when cart has items and not on cart page */}
+      {/* ─── FLOATING CART BAR ─────────────────────────────────────── */}
       {itemCount > 0 && location !== "/cart" && (
         <Link
           href="/cart"
-          className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-between gap-4 bg-foreground text-background px-6 py-4 text-xs tracking-[0.2em] uppercase font-bold hover:bg-foreground/90 transition-colors"
-          style={{ marginBottom: 0 }}
+          className="fixed bottom-0 left-0 right-0 z-40 block group"
         >
-          <span className="flex items-center gap-3">
-            <span className="text-base">🛍</span>
-            <span>
-              CARRITO —{" "}
-              {itemCount === 1 ? "1 PRODUCTO" : `${itemCount} PRODUCTOS`}
-            </span>
-          </span>
-          <span className="flex items-center gap-4">
-            <span className="opacity-70">
-              ${Number(cart?.total ?? 0).toLocaleString("es-CO")} COP
-            </span>
-            <span className="border border-background/40 px-4 py-1.5 text-xs">
-              VER CARRITO →
-            </span>
-          </span>
+          {/* Green accent top border */}
+          <div className="h-[3px] bg-[#25D366]" />
+
+          <div className="bg-foreground text-background flex items-stretch gap-0 group-hover:opacity-95 transition-opacity">
+            {/* Product thumbnails — stacked */}
+            <div className="flex items-center px-3 py-2 gap-0 flex-shrink-0 border-r border-background/10">
+              {cartItems.slice(0, 4).map((item, i) => (
+                <div
+                  key={item.id}
+                  className="w-11 h-11 border-2 border-foreground overflow-hidden flex-shrink-0 bg-background/20"
+                  style={{ marginLeft: i > 0 ? "-10px" : "0", zIndex: 4 - i, position: "relative" }}
+                >
+                  {item.product?.imageUrl ? (
+                    <img
+                      src={item.product.imageUrl}
+                      alt={item.product.name ?? ""}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-[9px] opacity-40">□</div>
+                  )}
+                </div>
+              ))}
+              {itemCount > 4 && (
+                <div
+                  className="w-11 h-11 bg-background/20 flex items-center justify-center text-xs font-black border-2 border-foreground flex-shrink-0"
+                  style={{ marginLeft: "-10px", position: "relative", zIndex: 0 }}
+                >
+                  +{itemCount - 4}
+                </div>
+              )}
+            </div>
+
+            {/* Product count + names */}
+            <div className="flex-1 min-w-0 px-4 py-2 flex flex-col justify-center">
+              <div className="text-xs font-black tracking-[0.2em] uppercase leading-tight">
+                {itemCount === 1 ? "1 PRODUCTO" : `${itemCount} PRODUCTOS`}
+              </div>
+              <div className="text-[10px] tracking-widest opacity-50 uppercase truncate leading-tight mt-0.5">
+                {cartItems.map(i => i.product?.name ?? "").filter(Boolean).slice(0, 2).join(" · ")}
+                {cartItems.length > 2 ? ` · +${cartItems.length - 2}` : ""}
+              </div>
+            </div>
+
+            {/* Total */}
+            <div className="flex-shrink-0 flex flex-col justify-center px-4 py-2 border-l border-background/10 text-right hidden sm:flex">
+              <div className="text-base font-black leading-none">
+                ${Number(cart?.total ?? 0).toLocaleString("es-CO")}
+              </div>
+              <div className="text-[9px] tracking-widest opacity-40 uppercase">COP</div>
+            </div>
+
+            {/* CTA */}
+            <div className="flex-shrink-0 flex items-center bg-[#25D366] text-white px-5 py-3 gap-2 font-black text-xs tracking-[0.15em] uppercase">
+              <CartBagIcon size={15} />
+              <span className="hidden sm:inline">IR AL CARRITO</span>
+              <span className="sm:hidden text-sm font-black">
+                ${Number(cart?.total ?? 0).toLocaleString("es-CO")}
+              </span>
+            </div>
+          </div>
         </Link>
       )}
 
@@ -174,7 +262,7 @@ export function Layout({ children }: { children: ReactNode }) {
         target="_blank"
         rel="noopener noreferrer"
         className="wa-float"
-        style={{ bottom: itemCount > 0 && location !== "/cart" ? "72px" : undefined }}
+        style={{ bottom: itemCount > 0 && location !== "/cart" ? "80px" : undefined }}
         title="Únete a la comunidad CREW"
       >
         <WhatsAppIcon />

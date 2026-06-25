@@ -56,8 +56,18 @@ router.get("/products", async (req, res): Promise<void> => {
   res.json(mapped);
 });
 
-router.get("/products/handle/:handle", async (_req, res): Promise<void> => {
-  res.status(404).json({ error: "Product not found" });
+router.get("/products/handle/:handle", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.handle, 10);
+  if (isNaN(id)) { res.status(404).json({ error: "Product not found" }); return; }
+
+  const [product] = await db.select().from(productsTable).where(eq(productsTable.id, id));
+  if (!product) { res.status(404).json({ error: "Product not found" }); return; }
+
+  res.json({
+    ...product,
+    price: parseFloat(product.price),
+    originalPrice: product.originalPrice ? parseFloat(product.originalPrice) : null,
+  });
 });
 
 router.get("/products/:id", async (req, res): Promise<void> => {

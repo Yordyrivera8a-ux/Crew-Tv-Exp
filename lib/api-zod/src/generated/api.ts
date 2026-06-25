@@ -36,6 +36,7 @@ export const ListProductsResponseItem = zod.object({
   "sizes": zod.array(zod.string()).optional(),
   "colors": zod.array(zod.string()).optional(),
   "inStock": zod.boolean(),
+  "stockQuantity": zod.number().nullish(),
   "featured": zod.boolean().optional(),
   "tags": zod.array(zod.string()).optional(),
   "createdAt": zod.string().optional()
@@ -62,6 +63,7 @@ export const GetProductResponse = zod.object({
   "sizes": zod.array(zod.string()).optional(),
   "colors": zod.array(zod.string()).optional(),
   "inStock": zod.boolean(),
+  "stockQuantity": zod.number().nullish(),
   "featured": zod.boolean().optional(),
   "tags": zod.array(zod.string()).optional(),
   "createdAt": zod.string().optional()
@@ -83,6 +85,7 @@ export const GetFeaturedProductsResponseItem = zod.object({
   "sizes": zod.array(zod.string()).optional(),
   "colors": zod.array(zod.string()).optional(),
   "inStock": zod.boolean(),
+  "stockQuantity": zod.number().nullish(),
   "featured": zod.boolean().optional(),
   "tags": zod.array(zod.string()).optional(),
   "createdAt": zod.string().optional()
@@ -122,6 +125,7 @@ export const GetCartResponse = zod.object({
   "sizes": zod.array(zod.string()).optional(),
   "colors": zod.array(zod.string()).optional(),
   "inStock": zod.boolean(),
+  "stockQuantity": zod.number().nullish(),
   "featured": zod.boolean().optional(),
   "tags": zod.array(zod.string()).optional(),
   "createdAt": zod.string().optional()
@@ -178,6 +182,7 @@ export const UpdateCartItemResponse = zod.object({
   "sizes": zod.array(zod.string()).optional(),
   "colors": zod.array(zod.string()).optional(),
   "inStock": zod.boolean(),
+  "stockQuantity": zod.number().nullish(),
   "featured": zod.boolean().optional(),
   "tags": zod.array(zod.string()).optional(),
   "createdAt": zod.string().optional()
@@ -217,6 +222,7 @@ export const RemoveCartItemResponse = zod.object({
   "sizes": zod.array(zod.string()).optional(),
   "colors": zod.array(zod.string()).optional(),
   "inStock": zod.boolean(),
+  "stockQuantity": zod.number().nullish(),
   "featured": zod.boolean().optional(),
   "tags": zod.array(zod.string()).optional(),
   "createdAt": zod.string().optional()
@@ -290,6 +296,7 @@ export const ListOrdersResponseItem = zod.object({
   "sizes": zod.array(zod.string()).optional(),
   "colors": zod.array(zod.string()).optional(),
   "inStock": zod.boolean(),
+  "stockQuantity": zod.number().nullish(),
   "featured": zod.boolean().optional(),
   "tags": zod.array(zod.string()).optional(),
   "createdAt": zod.string().optional()
@@ -353,6 +360,7 @@ export const GetOrderResponse = zod.object({
   "sizes": zod.array(zod.string()).optional(),
   "colors": zod.array(zod.string()).optional(),
   "inStock": zod.boolean(),
+  "stockQuantity": zod.number().nullish(),
   "featured": zod.boolean().optional(),
   "tags": zod.array(zod.string()).optional(),
   "createdAt": zod.string().optional()

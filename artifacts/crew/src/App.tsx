@@ -1211,16 +1211,24 @@ function ProductDetailView({ product }: { product: Product }) {
             {added ? (
               <Link
                 href="/cart"
-                className="border border-[#25D366] text-[#25D366] px-8 py-3.5 text-xs tracking-[0.3em] uppercase font-bold text-center transition-colors hover:bg-[#25D366] hover:text-white flex items-center justify-center gap-2"
+                className="bg-foreground text-background px-8 py-4 text-xs tracking-[0.3em] uppercase font-bold text-center transition-all flex items-center justify-center gap-3 hover:opacity-90"
               >
-                ✓ AÑADIDO — IR AL CARRITO →
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                AÑADIDO — VER CARRITO →
               </Link>
             ) : (
               <button
                 onClick={handleAdd}
                 disabled={addToCart.isPending}
-                className="border border-foreground px-8 py-3.5 text-xs tracking-[0.3em] uppercase font-bold hover:bg-foreground hover:text-background transition-colors disabled:opacity-50"
+                className="border-2 border-foreground px-8 py-4 text-xs tracking-[0.3em] uppercase font-bold hover:bg-foreground hover:text-background transition-all disabled:opacity-50 flex items-center justify-center gap-3 group"
               >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:scale-110 transition-transform">
+                  <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <path d="M16 10a4 4 0 01-8 0" />
+                </svg>
                 {addToCart.isPending ? "AGREGANDO..." : "AGREGAR AL CARRITO"}
               </button>
             )}
@@ -1332,96 +1340,139 @@ function CartPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="border border-border">
-            {items.map((item, idx) => (
-              <div
-                key={item.id}
-                className={`flex items-center gap-4 p-4 ${
-                  idx < items.length - 1 ? "border-b border-border" : ""
-                }`}
-              >
-                <div className="w-16 h-16 border border-border bg-card flex items-center justify-center flex-shrink-0 overflow-hidden">
-                  {item.product?.imageUrl ? (
-                    <img
-                      src={item.product.imageUrl}
-                      alt={item.product.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="text-muted-foreground text-xs">[ ]</div>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-xs uppercase tracking-wide truncate">
-                    {item.product?.name ?? `ITEM #${item.productId}`}
+          {/* Items */}
+          <div className="border border-border divide-y divide-border">
+            {items.map((item) => {
+              const stock = item.product?.stockQuantity;
+              const lowStock = stock != null && stock > 0 && stock <= 3;
+              const outOfStock = stock != null && stock === 0;
+              return (
+                <div key={item.id} className="flex items-start gap-4 p-4">
+                  {/* Imagen */}
+                  <div className="w-20 h-20 md:w-24 md:h-24 border border-border bg-card flex items-center justify-center flex-shrink-0 overflow-hidden">
+                    {item.product?.imageUrl ? (
+                      <img
+                        src={item.product.imageUrl}
+                        alt={item.product.name ?? ""}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="text-muted-foreground text-xs">[ ]</div>
+                    )}
                   </div>
-                  {item.size && (
-                    <div className="text-xs text-muted-foreground">TALLA: {item.size}</div>
-                  )}
-                  {item.color && (
-                    <div className="text-xs text-muted-foreground">COLOR: {item.color}</div>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
+
+                  {/* Info */}
+                  <div className="flex-1 min-w-0">
+                    <div className="font-black text-sm uppercase tracking-wide leading-tight mb-1">
+                      {item.product?.name ?? `PRODUCTO #${item.productId}`}
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 mb-2">
+                      {item.size && (
+                        <span className="text-[11px] text-muted-foreground tracking-widest uppercase">
+                          TALLA: <span className="text-foreground font-bold">{item.size}</span>
+                        </span>
+                      )}
+                      {item.color && (
+                        <span className="text-[11px] text-muted-foreground tracking-widest uppercase">
+                          COLOR: <span className="text-foreground font-bold">{item.color}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Stock badge */}
+                    {outOfStock && (
+                      <div className="text-[10px] tracking-widest text-red-400 uppercase font-bold mb-2">
+                        ⚠ AGOTADO
+                      </div>
+                    )}
+                    {lowStock && !outOfStock && (
+                      <div className="text-[10px] tracking-widest text-amber-400 uppercase font-bold mb-2">
+                        ⚡ ÚLTIMO{stock === 1 ? "" : "S"} {stock} EN STOCK
+                      </div>
+                    )}
+
+                    {/* Controles cantidad + precio */}
+                    <div className="flex items-center gap-3 mt-2">
+                      <div className="flex items-center gap-1 border border-border">
+                        <button
+                          onClick={() =>
+                            updateItem.mutate(
+                              { itemId: item.id, data: { quantity: Math.max(1, item.quantity - 1) } },
+                              { onSuccess: invalidate },
+                            )
+                          }
+                          className="w-8 h-8 flex items-center justify-center hover:bg-foreground hover:text-background transition-colors text-sm font-bold"
+                        >
+                          −
+                        </button>
+                        <span className="w-8 text-center text-sm font-bold">{item.quantity}</span>
+                        <button
+                          onClick={() => {
+                            const maxQty = stock != null ? Math.min(item.quantity + 1, stock) : item.quantity + 1;
+                            updateItem.mutate(
+                              { itemId: item.id, data: { quantity: maxQty } },
+                              { onSuccess: invalidate },
+                            );
+                          }}
+                          disabled={stock != null && item.quantity >= stock}
+                          className="w-8 h-8 flex items-center justify-center hover:bg-foreground hover:text-background transition-colors text-sm font-bold disabled:opacity-30"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <div className="text-sm font-black">
+                        ${(Number(item.price) * item.quantity).toLocaleString("es-CO")}
+                        <span className="text-[10px] font-normal text-muted-foreground ml-1">COP</span>
+                      </div>
+                      {item.quantity > 1 && (
+                        <div className="text-[10px] text-muted-foreground">
+                          ${Number(item.price).toLocaleString("es-CO")} c/u
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Eliminar */}
                   <button
-                    onClick={() =>
-                      updateItem.mutate(
-                        { itemId: item.id, data: { quantity: Math.max(1, item.quantity - 1) } },
-                        { onSuccess: invalidate },
-                      )
-                    }
-                    className="border border-border w-6 h-6 flex items-center justify-center hover:border-foreground text-xs"
+                    onClick={() => removeItem.mutate({ itemId: item.id }, { onSuccess: invalidate })}
+                    className="text-muted-foreground hover:text-red-400 transition-colors text-xs tracking-widest mt-1 flex-shrink-0"
+                    title="Eliminar"
                   >
-                    -
-                  </button>
-                  <span className="w-6 text-center text-xs">{item.quantity}</span>
-                  <button
-                    onClick={() =>
-                      updateItem.mutate(
-                        { itemId: item.id, data: { quantity: item.quantity + 1 } },
-                        { onSuccess: invalidate },
-                      )
-                    }
-                    className="border border-border w-6 h-6 flex items-center justify-center hover:border-foreground text-xs"
-                  >
-                    +
+                    [×]
                   </button>
                 </div>
-                <div className="text-xs font-bold w-24 text-right">
-                  ${(Number(item.price) * item.quantity).toLocaleString("es-CO")}
-                </div>
-                <button
-                  onClick={() =>
-                    removeItem.mutate({ itemId: item.id }, { onSuccess: invalidate })
-                  }
-                  className="text-muted-foreground hover:text-foreground transition-colors text-xs ml-2"
-                >
-                  [X]
-                </button>
+              );
+            })}
+          </div>
+
+          {/* Total */}
+          <div className="border border-border p-5 flex justify-between items-center bg-card">
+            <div>
+              <div className="text-xs tracking-[0.3em] text-muted-foreground uppercase mb-1">TOTAL DEL PEDIDO</div>
+              <div className="text-[11px] text-muted-foreground">
+                {items.length === 1 ? "1 producto" : `${items.length} productos`}
+                {" · "}{items.reduce((s, i) => s + i.quantity, 0)} unidades
               </div>
-            ))}
+            </div>
+            <div className="text-right">
+              <div className="text-2xl font-black">
+                ${Number(cart?.total ?? 0).toLocaleString("es-CO")}
+              </div>
+              <div className="text-[10px] text-muted-foreground tracking-widest">COP</div>
+            </div>
           </div>
-          <div className="border border-border p-4 flex justify-between items-center">
-            <span className="text-xs tracking-widest text-muted-foreground">TOTAL</span>
-            <span className="text-xl font-bold">
-              ${Number(cart?.total ?? 0).toLocaleString("es-CO")}
-            </span>
-          </div>
-          {/* Compra por WhatsApp — botón primario */}
-          {(() => {
-            const waMsg = `Hola Crew, estoy interesado en esta merch ¿Como puedo adquirirla?`;
-            return (
-              <a
-                href={buildWaOrderLink(waMsg)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-3 bg-[#25D366] text-white px-8 py-5 text-sm tracking-[0.25em] uppercase font-bold hover:bg-[#1ebe5d] transition-colors"
-              >
-                <WaIcon size={20} />
-                COMPRAR PRODUCTOS
-              </a>
-            );
-          })()}
+
+          {/* WhatsApp CTA */}
+          <a
+            href={buildWaOrderLink("Hola Crew, estoy interesado en esta merch ¿Como puedo adquirirla?")}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-3 bg-[#25D366] text-white px-8 py-5 text-sm tracking-[0.25em] uppercase font-bold hover:bg-[#1ebe5d] transition-colors"
+          >
+            <WaIcon size={20} />
+            COMPRAR PRODUCTOS
+          </a>
+
           <Link
             href="/shop"
             className="text-center text-xs tracking-[0.3em] uppercase text-muted-foreground hover:text-foreground transition-colors py-2"
